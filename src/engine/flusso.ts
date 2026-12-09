@@ -16,7 +16,11 @@ import type {
   EventoGioco,
   Giocatore,
   DefinizioneDrago,
+  DefinizioneCreatura,
+  DefinizionePresagio,
   DragoInPartita,
+  ModificatorePresagio,
+  MisuraTitolo,
   MotivoMovimento,
   Rarita,
   Statistica,
@@ -34,6 +38,56 @@ export interface Contesto {
 }
 
 // ======================= UTILITÀ =======================
+
+// ---------- Presagio ----------
+
+export function definizionePresagio(stato: StatoPartita): DefinizionePresagio | undefined {
+  return stato.presagio === null ? undefined : stato.contenuti.presagi.find((p) => p.id === stato.presagio);
+}
+
+/** Modificatori del Presagio della partita di quel tipo. */
+export function modificatori<T extends ModificatorePresagio['tipo']>(stato: StatoPartita, tipo: T): Extract<ModificatorePresagio, { tipo: T }>[] {
+  return (definizionePresagio(stato)?.modificatori ?? []).filter((m): m is Extract<ModificatorePresagio, { tipo: T }> => m.tipo === tipo);
+}
+
+function sommaModificatori(stato: StatoPartita, tipo: 'sogliaCreature' | 'gloriaCreatura' | 'movimento' | 'probabilitaReliquia' | 'moneteIniziali'): number {
+  return modificatori(stato, tipo).reduce((a, m) => a + m.valore, 0);
+}
+
+/** Soglia di una creatura con il Presagio (minimo 2). */
+export function sogliaCreatura(stato: StatoPartita, c: DefinizioneCreatura): number {
+  return Math.max(2, c.soglia + sommaModificatori(stato, 'sogliaCreature'));
+}
+
+/** Passi in più a ogni movimento col dado (Presagio). */
+export function bonusMovimento(stato: StatoPartita): number {
+  return sommaModificatori(stato, 'movimento');
+}
+
+/** Usabili che il Presagio toglie dal gioco (niente negozio, niente premi). */
+export function usabileEscluso(stato: StatoPartita, id: string): boolean {
+  return modificatori(stato, 'escludiUsabili').some((m) => m.usabili.includes(id));
+}
+
+export function moneteIniziali(contenuti: StatoPartita['contenuti'], presagio: string | null): number {
+  const p = contenuti.presagi.find((x) => x.id === presagio);
+  return (p?.modificatori ?? []).reduce((a, m) => a + (m.tipo === 'moneteIniziali' ? m.valore : 0), 0);
+}
+
+/** Monete guadagnate da una casella: Drago d'Oro e Presagio (mai meno di 1). */
+function moneteDaCasella(stato: StatoPartita, valore: number): number {
+  const percentuale = modificatori(stato, 'moneteCaselle').reduce((a, m) => a + m.percentuale, 0);
+  return Math.max(1, Math.floor((valore * moltiplicatoreOro(stato) * (100 + percentuale)) / 100));
+}
+
+// ---------- rimonta ----------
+
+/** Ultimo in Gloria (da solo o a pari merito), purché non siano tutti pari. */
+export function eUltimo(stato: StatoPartita, g: Giocatore): boolean {
+  const glorie = stato.giocatori.map((x) => x.gloria);
+  const minimo = Math.min(...glorie);
+  return g.gloria === minimo && Math.max(...glorie) > minimo;
+}
 
 export function definizioneUsabile(stato: StatoPartita, id: string): DefinizioneUsabile | undefined {
   return stato.contenuti.usabili.find((u) => u.id === id);
@@ -83,8 +137,11 @@ export function maxAggiusti(stato: StatoPartita, g: Giocatore): number {
 export function prezzoPer(stato: StatoPartita, g: Giocatore, id: string): number | null {
   const base = definizioneUsabile(stato, id)?.prezzo;
   if (base === null || base === undefined) return null;
+  if (usabileEscluso(stato, id)) return null;
+  const percentuale = modificatori(stato, 'prezzi').reduce((a, m) => a + m.percentuale, 0);
+  const conPresagio = Math.ceil((base * (100 + percentuale)) / 100);
   const r = reameAttivo(stato);
-  const rincarato = r?.tipo === 'oro' ? Math.ceil((base * (100 + r.rincaro)) / 100) : base;
+  const rincarato = r?.tipo === 'oro' ? Math.ceil((conPresagio * (100 + r.rincaro)) / 100) : conPresagio;
   return Math.max(1, rincarato - sommaValori(stato, g, 'scontoNegozio'));
 }
 
@@ -140,7 +197,9 @@ function dopoIlTiro(ctx: Contesto, g: Giocatore, valore: number, dado: string, f
 /** Il tiro conta per la sfida del drago in corso, poi si parte. */
 function parti(ctx: Contesto, g: Giocatore, valore: number, dado: string, aggiusto: number): void {
   registraTiroSfida(ctx, g, valore, dado);
-  muovi(ctx, g, valore + aggiusto, 'tiro', null);
+  const bonus = bonusMovimento(ctx.stato);
+  if (bonus !== 0) ctx.eventi.push({ tipo: 'bonusMovimento', giocatore: g.id, valore: bonus });
+  muovi(ctx, g, Math.max(1, valore + aggiusto + bonus), 'tiro', null);
 }
 
 /** Applica l'aggiusto scelto (già controllato) e parte. */
@@ -215,9 +274,15 @@ function passoAvanti(ctx: Contesto, g: Giocatore, prossima: string): void {
       g.viaDaRipassare = false;
       ctx.eventi.push({ tipo: 'viaSenzaBonus', giocatore: g.id });
     } else {
-      const bonus = ctx.stato.contenuti.regole.via;
+      const base = ctx.stato.contenuti.regole.via;
+      const extra = modificatori(ctx.stato, 'via');
+      const bonus = {
+        gloria: Math.max(0, base.gloria + extra.reduce((a, m) => a + m.gloria, 0)),
+        monete: Math.max(0, base.monete + extra.reduce((a, m) => a + m.monete, 0)),
+      };
+      g.giri++;
       ctx.eventi.push({ tipo: 'passaggioVia', giocatore: g.id, gloria: bonus.gloria, monete: bonus.monete });
-      cambiaGloria(ctx, g, bonus.gloria);
+      if (bonus.gloria > 0) cambiaGloria(ctx, g, bonus.gloria);
       cambiaMonete(ctx, g, bonus.monete);
       for (const r of reliquieCon(ctx.stato, g, 'moneteVia')) {
         ctx.eventi.push({ tipo: 'reliquiaAttivata', giocatore: g.id, reliquia: r.id });
@@ -443,8 +508,21 @@ function attivaCasella(ctx: Contesto, g: Giocatore): void {
         cambiaMonete(ctx, g, -trasformazione.moneteBruciate);
       }
       const rigoglio = casella.tipo === 'fortuna' && trasformazione?.tipo === 'rigoglio' ? trasformazione.bonus : 0;
+      // Rimonta: chi è ultimo in Gloria prende qualche Moneta sulle Fortune e ha Sfortune più leggere.
+      let rimonta = 0;
+      if (eUltimo(ctx.stato, g)) {
+        const aiuti = ctx.stato.contenuti.regole.rimonta;
+        if (casella.tipo === 'fortuna' && aiuti.moneteFortuna > 0) {
+          ctx.eventi.push({ tipo: 'aiutoRimonta', giocatore: g.id, aiuto: 'monete', valore: aiuti.moneteFortuna });
+          cambiaMonete(ctx, g, aiuti.moneteFortuna);
+        }
+        if (casella.tipo === 'sfortuna' && aiuti.bonusSfortuna > 0) {
+          ctx.eventi.push({ tipo: 'aiutoRimonta', giocatore: g.id, aiuto: 'sfortuna', valore: aiuti.bonusSfortuna });
+          rimonta = aiuti.bonusSfortuna;
+        }
+      }
       const dado = ctx.rng.dado(12);
-      const bonus = g.fortuna + bonusReliquie(ctx.stato, g, casella.tipo) + rigoglio;
+      const bonus = g.fortuna + bonusReliquie(ctx.stato, g, casella.tipo) + rigoglio + rimonta;
       const totale = Math.min(12, dado + bonus);
       ctx.eventi.push({ tipo: 'tiroTabella', giocatore: g.id, tabella: casella.tipo, dado, bonus, totale });
       const riga = ctx.stato.contenuti.tabelle[casella.tipo].find((r) => totale >= r.da && totale <= r.a);
@@ -470,7 +548,8 @@ function attivaCasella(ctx: Contesto, g: Giocatore): void {
       if (scorciatoia !== undefined && !ctx.stato.scorciatoieAperte.includes(scorciatoia)) {
         ctx.stato.scorciatoieAperte.push(scorciatoia);
         ctx.eventi.push({ tipo: 'scorciatoiaAperta', giocatore: g.id, scorciatoia });
-        cambiaMonete(ctx, g, ctx.stato.contenuti.regole.leva.monete * moltiplicatoreOro(ctx.stato));
+        const leva = ctx.stato.contenuti.regole.leva.monete;
+        if (leva > 0) cambiaMonete(ctx, g, moneteDaCasella(ctx.stato, leva));
       }
       fineTurno(ctx, g);
       return;
@@ -539,8 +618,9 @@ export function affrontaCreatura(ctx: Contesto, g: Giocatore, scelta: 'combatti'
   const dado = ctx.rng.dado(12);
   const bonus = bonusCreatura(ctx.stato, g);
   const totale = dado + bonus;
-  const riuscito = totale >= creatura.soglia;
-  ctx.eventi.push({ tipo: 'tiroCreatura', giocatore: g.id, creatura: creatura.id, dado, bonus, totale, soglia: creatura.soglia, riuscito });
+  const soglia = sogliaCreatura(ctx.stato, creatura);
+  const riuscito = totale >= soglia;
+  ctx.eventi.push({ tipo: 'tiroCreatura', giocatore: g.id, creatura: creatura.id, dado, bonus, totale, soglia, riuscito });
   if (!riuscito) {
     applicaEffetti(ctx, g, creatura.sconfitta);
     return;
@@ -551,13 +631,20 @@ export function affrontaCreatura(ctx: Contesto, g: Giocatore, scelta: 'combatti'
   const gloriaExtra = reliquieCon(ctx.stato, g, 'gloriaCreatura');
   const moneteExtra = reliquieCon(ctx.stato, g, 'moneteCreatura');
   for (const r of [...gloriaExtra, ...moneteExtra]) ctx.eventi.push({ tipo: 'reliquiaAttivata', giocatore: g.id, reliquia: r.id });
-  const gloria = creatura.gloria + gloriaExtra.reduce((a, r) => a + r.effetto.valore, 0);
-  const monete = creatura.monete + moneteExtra.reduce((a, r) => a + r.effetto.valore, 0);
+  const moltiplicatore = modificatori(ctx.stato, 'premiCreature').reduce((a, m) => a * m.moltiplicatore, 1);
+  const gloria =
+    creatura.gloria * moltiplicatore + sommaModificatori(ctx.stato, 'gloriaCreatura') + gloriaExtra.reduce((a, r) => a + r.effetto.valore, 0);
+  const monete = creatura.monete * moltiplicatore + moneteExtra.reduce((a, r) => a + r.effetto.valore, 0);
   if (gloria > 0) premio.push({ tipo: 'gloria', valore: gloria });
   if (monete > 0) premio.push({ tipo: 'monete', valore: monete });
   // La reliquia si tira solo se la creatura può darla (così il caso non cambia per le altre).
-  if (creatura.reliquia > 0 && ctx.rng.intero(1, 100) <= creatura.reliquia) premio.push({ tipo: 'reliquia', rara: creatura.reliquiaRara });
+  if (creatura.reliquia > 0 && ctx.rng.intero(1, 100) <= probabilitaReliquia(ctx.stato, creatura)) premio.push({ tipo: 'reliquia', rara: creatura.reliquiaRara });
   applicaEffetti(ctx, g, premio.length > 0 ? premio : [{ tipo: 'nulla' }]);
+}
+
+/** Probabilità (%) di trovare una reliquia battendo la creatura, con il Presagio. */
+export function probabilitaReliquia(stato: StatoPartita, c: DefinizioneCreatura): number {
+  return c.reliquia > 0 ? Math.max(0, Math.min(100, c.reliquia + sommaModificatori(stato, 'probabilitaReliquia'))) : 0;
 }
 
 /** Reliquie che si possono ancora trovare: nessuno le ha; le rare solo se `rara`. */
@@ -606,6 +693,7 @@ export function risolviEvento(ctx: Contesto, g: Giocatore, idEvento: string, sce
     applicaEffetti(ctx, g, evento.sicura);
     return;
   }
+  g.eventiRischiosi++;
   const r = evento.rischiosa;
   const dado = ctx.rng.dado(12);
   const bonus = (r.statistica ? g[r.statistica] : 0) + bonusReliquie(ctx.stato, g, 'evento');
@@ -623,7 +711,7 @@ function applicaEffetti(ctx: Contesto, g: Giocatore, effetti: Effetto[]): void {
     switch (e.tipo) {
       case 'monete':
         // Drago dell'Oro: le Monete guadagnate dalle caselle si moltiplicano.
-        cambiaMonete(ctx, g, e.valore > 0 ? e.valore * moltiplicatoreOro(ctx.stato) : e.valore);
+        cambiaMonete(ctx, g, e.valore > 0 ? moneteDaCasella(ctx.stato, e.valore) : e.valore);
         break;
       case 'gloria':
         cambiaGloria(ctx, g, e.valore);
@@ -686,7 +774,7 @@ function cambiaStatistica(ctx: Contesto, g: Giocatore, statistica: Statistica, v
 }
 
 function daiUsabile(ctx: Contesto, g: Giocatore, rarita: Rarita): void {
-  const candidati = ctx.stato.contenuti.usabili.filter((u) => u.rarita === rarita);
+  const candidati = ctx.stato.contenuti.usabili.filter((u) => u.rarita === rarita && !usabileEscluso(ctx.stato, u.id));
   if (candidati.length === 0) return;
   const usabile = candidati[ctx.rng.intero(0, candidati.length - 1)]!.id;
   if (g.usabili.length >= ctx.stato.contenuti.regole.maxUsabili) {
@@ -729,6 +817,7 @@ export function fineTurno(ctx: Contesto, g: Giocatore): void {
     if (stato.indiceGiocatore >= stato.giocatori.length) {
       stato.indiceGiocatore = 0;
       if (stato.turno >= stato.turniTotali) {
+        assegnaTitoli(ctx);
         stato.fase = { tipo: 'finita' };
         ctx.eventi.push({ tipo: 'partitaFinita' });
         return;
@@ -744,9 +833,57 @@ export function fineTurno(ctx: Contesto, g: Giocatore): void {
   }
 }
 
+/** Valore di un giocatore per la misura di un titolo. */
+export function misuraTitolo(g: Giocatore, misura: MisuraTitolo): number {
+  switch (misura) {
+    case 'creatureBattute':
+      return g.creatureBattute;
+    case 'casellePercorse':
+      return g.casellePercorse;
+    case 'moneteSpese':
+      return g.moneteSpese;
+    case 'sfideCompletate':
+      return g.sfideCompletate.length;
+    case 'reliquie':
+      return g.reliquie.length;
+    case 'moneteFinali':
+      return g.monete;
+    case 'eventiRischiosi':
+      return g.eventiRischiosi;
+    case 'giri':
+      return g.giri;
+  }
+}
+
+/** Chi è in testa per un titolo (tutti i pari merito); nessuno se il massimo è 0. */
+export function inTestaPerTitolo(stato: StatoPartita, idTitolo: string): { giocatori: Giocatore[]; valore: number } {
+  const def = stato.contenuti.titoli.find((t) => t.id === idTitolo);
+  if (!def) return { giocatori: [], valore: 0 };
+  const valori = stato.giocatori.map((g) => misuraTitolo(g, def.misura));
+  const massimo = Math.max(...valori);
+  if (massimo <= 0) return { giocatori: [], valore: 0 };
+  return { giocatori: stato.giocatori.filter((_g, i) => valori[i] === massimo), valore: massimo };
+}
+
+/** Fine partita: ogni titolo in palio dà Gloria a chi è in testa (a pari merito, a tutti). */
+function assegnaTitoli(ctx: Contesto): void {
+  const gloria = ctx.stato.contenuti.regole.titoli.gloria;
+  for (const titolo of ctx.stato.titoli) {
+    const { giocatori, valore } = inTestaPerTitolo(ctx.stato, titolo);
+    if (giocatori.length === 0) continue;
+    ctx.eventi.push({ tipo: 'titoloAssegnato', titolo, giocatori: giocatori.map((g) => g.id), valore, gloria });
+    for (const g of giocatori) cambiaGloria(ctx, g, gloria);
+  }
+}
+
 /** Dove porterebbe un aggiusto (per anteprima e bot): si ferma al primo bivio. */
 export function arrivoConAggiusto(stato: StatoPartita, g: Giocatore, valore: number, aggiusto: number) {
-  return anteprimaArrivo(stato, g.posizione, valore + aggiusto);
+  return anteprimaArrivo(stato, g.posizione, passiDelTiro(stato, valore, aggiusto));
+}
+
+/** Passi davvero fatti con un tiro: valore, aggiusto e Presagio. */
+export function passiDelTiro(stato: StatoPartita, valore: number, aggiusto: number): number {
+  return Math.max(1, valore + aggiusto + bonusMovimento(stato));
 }
 
 // ======================= DRAGHI =======================

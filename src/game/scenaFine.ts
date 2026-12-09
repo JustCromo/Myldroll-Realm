@@ -1,5 +1,7 @@
 import * as Phaser from 'phaser';
 import { classifica, vincitori } from '../engine/classifica.ts';
+import { inTestaPerTitolo } from '../engine/flusso.ts';
+import { nomeTitolo } from './descrizioni.ts';
 import { formatta, testi } from '../i18n/testi.ts';
 import { chiaveAnimazione } from './avatar.ts';
 import { Bottone } from './bottone.ts';
@@ -52,8 +54,21 @@ export class ScenaFine extends Phaser.Scene {
       this.add.text(centro + 20, y, dati, { ...stile, fontSize: '18px', color: COLORE_TESTO_SPENTO });
     });
 
+    // Titoli assegnati (la Gloria è già nel totale).
+    if (stato.titoli.length > 0) {
+      const righe = stato.titoli.map((id) => {
+        const testa = inTestaPerTitolo(stato, id);
+        return testa.giocatori.length === 0
+          ? formatta(testi.fine.nessunTitolo, { titolo: nomeTitolo(id) })
+          : formatta(testi.fine.titoloRiga, { titolo: nomeTitolo(id), nomi: testa.giocatori.map((g) => g.nome).join(', '), valore: testa.valore });
+      });
+      this.add
+        .text(centro, 572, `${testi.fine.titoli}: ${righe.join('   ·   ')}`, { ...stile, fontSize: '16px' })
+        .setOrigin(0.5);
+    }
+
     this.add
-      .text(centro, 600, formatta(testi.fine.seme, { seme: stato.semeIniziale }), {
+      .text(centro, 606, formatta(testi.fine.seme, { seme: stato.semeIniziale }), {
         ...stile,
         fontSize: '14px',
         color: COLORE_TESTO_SPENTO,

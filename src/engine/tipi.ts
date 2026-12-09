@@ -194,6 +194,47 @@ export type TrasformazioneReame =
   /** Caselle coperte: si scopre cosa sono solo arrivandoci (solo grafica e bot). */
   | { tipo: 'ombra' };
 
+/** Regola speciale di un Presagio (uno per partita). */
+export type ModificatorePresagio =
+  | { tipo: 'sogliaCreature'; valore: number }
+  | { tipo: 'premiCreature'; moltiplicatore: number }
+  | { tipo: 'gloriaCreatura'; valore: number }
+  /** Prezzi del negozio in percentuale: -50 = metà, +25 = un quarto in più. */
+  | { tipo: 'prezzi'; percentuale: number }
+  | { tipo: 'escludiUsabili'; usabili: string[] }
+  | { tipo: 'movimento'; valore: number }
+  /** Monete guadagnate dalle caselle in percentuale (-50 = metà, minimo 1). */
+  | { tipo: 'moneteCaselle'; percentuale: number }
+  /** Aggiunti al bonus del Via (le Monete non scendono sotto 0). */
+  | { tipo: 'via'; gloria: number; monete: number }
+  | { tipo: 'scorciatoieAperte' }
+  /** Punti percentuali in più per trovare una reliquia battendo una creatura. */
+  | { tipo: 'probabilitaReliquia'; valore: number }
+  | { tipo: 'moneteIniziali'; valore: number };
+
+export interface DefinizionePresagio {
+  id: string;
+  modificatori: ModificatorePresagio[];
+}
+
+/** Cosa misura un titolo bonus: vince chi ne ha di più a fine partita. */
+export const MISURE_TITOLO = [
+  'creatureBattute',
+  'casellePercorse',
+  'moneteSpese',
+  'sfideCompletate',
+  'reliquie',
+  'moneteFinali',
+  'eventiRischiosi',
+  'giri',
+] as const;
+export type MisuraTitolo = (typeof MISURE_TITOLO)[number];
+
+export interface DefinizioneTitolo {
+  id: string;
+  misura: MisuraTitolo;
+}
+
 export interface DefinizioneDrago {
   id: string;
   /** Statistica che sale di 1 completando la sfida; null = a scelta. */
@@ -226,6 +267,10 @@ export interface Regole {
     tiriSfida: number;
     gloriaSfida: number;
   };
+  /** Titoli bonus: quanti per partita e quanta Gloria danno a fine partita. */
+  titoli: { perPartita: number; gloria: number };
+  /** Aiuti per chi è ultimo in Gloria: mai Gloria, solo strumenti. */
+  rimonta: { moneteFortuna: number; bonusSfortuna: number };
 }
 
 /** Peso di ogni usabile nei negozi di un'area (mancante = 1, 0 = mai). */
@@ -240,6 +285,8 @@ export interface Contenuti {
   creature: DefinizioneCreatura[];
   reliquie: DefinizioneReliquia[];
   draghi: DefinizioneDrago[];
+  presagi: DefinizionePresagio[];
+  titoli: DefinizioneTitolo[];
 }
 
 // ---------- stato ----------
@@ -270,6 +317,10 @@ export interface Giocatore {
   reliquie: string[];
   /** Creature battute (titolo Cacciatore). */
   creatureBattute: number;
+  /** Eventi in cui ha scelto la strada rischiosa (titolo Temerario). */
+  eventiRischiosi: number;
+  /** Giri completati passando dal Via col bonus (titolo Pellegrino). */
+  giri: number;
   /** Sfida di un drago in corso: i tiri d12 di movimento fatti finora. */
   sfida: { drago: string; tiri: number[] } | null;
   /** Draghi di cui ha completato la sfida (titolo Devoto). */
@@ -361,6 +412,10 @@ export interface StatoPartita {
   /** I draghi di questa partita, in ordine di comparsa. */
   draghi: DragoInPartita[];
   reame: StatoReame | null;
+  /** Presagio della partita (regola speciale). */
+  presagio: string | null;
+  /** Titoli bonus in palio, mostrati a tutti dall'inizio. */
+  titoli: string[];
 }
 
 // ---------- azioni ed eventi ----------
@@ -450,6 +505,9 @@ export type EventoGioco =
   | { tipo: 'vento'; giocatore: string; passi: number }
   | { tipo: 'scivolata'; giocatore: string; casella: string }
   | { tipo: 'braceBrucia'; giocatore: string }
+  | { tipo: 'bonusMovimento'; giocatore: string; valore: number }
+  | { tipo: 'aiutoRimonta'; giocatore: string; aiuto: 'monete' | 'sfortuna'; valore: number }
+  | { tipo: 'titoloAssegnato'; titolo: string; giocatori: string[]; valore: number; gloria: number }
   | { tipo: 'nuovoTurno'; turno: number }
   | { tipo: 'partitaFinita' };
 

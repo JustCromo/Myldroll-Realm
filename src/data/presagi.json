@@ -1,0 +1,92 @@
+[
+  {
+    "id": "lunaPiena",
+    "modificatori": [
+      {
+        "tipo": "sogliaCreature",
+        "valore": 2
+      },
+      {
+        "tipo": "premiCreature",
+        "moltiplicatore": 2
+      }
+    ]
+  },
+  {
+    "id": "mercatoNero",
+    "modificatori": [
+      {
+        "tipo": "prezzi",
+        "percentuale": -50
+      },
+      {
+        "tipo": "escludiUsabili",
+        "usabili": [
+          "scudo"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ventoFavorevole",
+    "modificatori": [
+      {
+        "tipo": "movimento",
+        "valore": 1
+      }
+    ]
+  },
+  {
+    "id": "annoDiMagra",
+    "modificatori": [
+      {
+        "tipo": "moneteCaselle",
+        "percentuale": -50
+      },
+      {
+        "tipo": "gloriaCreatura",
+        "valore": 1
+      }
+    ]
+  },
+  {
+    "id": "pellegrinaggio",
+    "modificatori": [
+      {
+        "tipo": "via",
+        "gloria": 2,
+        "monete": -3
+      }
+    ]
+  },
+  {
+    "id": "sentieriAperti",
+    "modificatori": [
+      {
+        "tipo": "scorciatoieAperte"
+      }
+    ]
+  },
+  {
+    "id": "tesoriSepolti",
+    "modificatori": [
+      {
+        "tipo": "probabilitaReliquia",
+        "valore": 25
+      }
+    ]
+  },
+  {
+    "id": "borsePiene",
+    "modificatori": [
+      {
+        "tipo": "moneteIniziali",
+        "valore": 8
+      },
+      {
+        "tipo": "prezzi",
+        "percentuale": 25
+      }
+    ]
+  }
+]

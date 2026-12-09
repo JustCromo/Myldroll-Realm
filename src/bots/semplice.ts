@@ -1,4 +1,4 @@
-import { arrivoConAggiusto, bonusCreatura, costoFuga, definizioneDrago, definizioneUsabile, ePrimo, prezzoPer, reameAttivo } from '../engine/flusso.ts';
+import { arrivoConAggiusto, bonusCreatura, costoFuga, definizioneDrago, definizioneUsabile, ePrimo, prezzoPer, reameAttivo, sogliaCreatura } from '../engine/flusso.ts';
 import { probabilitaSfida } from '../engine/draghi.ts';
 import { trovaCasella } from '../engine/mappa.ts';
 import type { Azione, Giocatore, StatoPartita, TipoCasella } from '../engine/tipi.ts';
@@ -67,7 +67,7 @@ export function azioneBotSemplice(stato: StatoPartita): Azione | null {
     case 'sceltaCreatura': {
       // Fugge solo se ha poche speranze e la sconfitta fa saltare un turno.
       const c = stato.contenuti.creature.find((x) => x.id === fase.creatura);
-      const p = c ? probabilitaRiuscita(c.soglia, bonusCreatura(stato, g)) : 1;
+      const p = c ? probabilitaRiuscita(sogliaCreatura(stato, c), bonusCreatura(stato, g)) : 1;
       const grave = c?.sconfitta.some((e) => e.tipo === 'saltaTurno') ?? false;
       const fugge = grave && p < 0.3 && g.monete >= costoFuga(stato, g);
       return { tipo: 'affrontaCreatura', giocatore: g.id, scelta: fugge ? 'fuggi' : 'combatti' };

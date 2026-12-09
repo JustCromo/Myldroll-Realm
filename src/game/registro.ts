@@ -1,6 +1,6 @@
 import type { EventoGioco, StatoPartita } from '../engine/tipi.ts';
 import { formatta, testi } from '../i18n/testi.ts';
-import { nomeCreatura, nomeDrago, nomeReliquia, nomeUsabile } from './descrizioni.ts';
+import { nomeCreatura, nomeDrago, nomeReliquia, nomeTitolo, nomeUsabile } from './descrizioni.ts';
 
 /** Riga del registro per un evento del motore, o null se l'evento non va scritto. */
 export function rigaRegistro(e: EventoGioco, stato: StatoPartita): string | null {
@@ -125,6 +125,16 @@ export function rigaRegistro(e: EventoGioco, stato: StatoPartita): string | null
       return formatta(t.scivolata, { nome });
     case 'braceBrucia':
       return formatta(t.braceBrucia, { nome });
+    case 'bonusMovimento':
+      return formatta(t.bonusMovimento, { valore: e.valore > 0 ? `+${e.valore}` : e.valore });
+    case 'aiutoRimonta':
+      return formatta(e.aiuto === 'monete' ? t.aiutoRimontaMonete : t.aiutoRimontaSfortuna, { nome, valore: e.valore });
+    case 'titoloAssegnato':
+      return formatta(t.titoloAssegnato, {
+        titolo: nomeTitolo(e.titolo),
+        nomi: e.giocatori.map((id) => stato.giocatori.find((g) => g.id === id)?.nome ?? id).join(', '),
+        gloria: e.gloria,
+      });
     case 'nuovoTurno':
       return formatta(t.nuovoTurno, { turno: e.turno });
     default:

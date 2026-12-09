@@ -133,3 +133,19 @@ export function descrizioneUsabile(id: string): string {
 export function nomeUsabile(id: string): string {
   return testi.usabili[id as keyof typeof testi.usabili] ?? id;
 }
+
+export function nomePresagio(id: string): string {
+  return testi.presagi[id as keyof typeof testi.presagi]?.nome ?? id;
+}
+
+export function descriviPresagio(id: string): string {
+  return testi.presagi[id as keyof typeof testi.presagi]?.testo ?? '';
+}
+
+export function nomeTitolo(id: string): string {
+  return testi.titoli[id as keyof typeof testi.titoli]?.nome ?? id;
+}
+
+export function descriviTitolo(id: string): string {
+  return testi.titoli[id as keyof typeof testi.titoli]?.testo ?? '';
+}

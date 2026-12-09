@@ -1,0 +1,34 @@
+[
+  {
+    "id": "cacciatore",
+    "misura": "creatureBattute"
+  },
+  {
+    "id": "viaggiatore",
+    "misura": "casellePercorse"
+  },
+  {
+    "id": "mercante",
+    "misura": "moneteSpese"
+  },
+  {
+    "id": "devoto",
+    "misura": "sfideCompletate"
+  },
+  {
+    "id": "collezionista",
+    "misura": "reliquie"
+  },
+  {
+    "id": "tesoriere",
+    "misura": "moneteFinali"
+  },
+  {
+    "id": "temerario",
+    "misura": "eventiRischiosi"
+  },
+  {
+    "id": "pellegrino",
+    "misura": "giri"
+  }
+]

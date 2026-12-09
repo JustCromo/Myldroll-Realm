@@ -69,7 +69,7 @@
     "statistiche": "Forza {forza} · Fortuna {fortuna} · Astuzia {astuzia} · Reliquie {reliquie}",
     "sceltaBersaglio": "{nome}, con chi scambi posto?",
     "annulla": "Annulla",
-    "scheda": "Clicca un giocatore per vedere oggetti e reliquie"
+    "scheda": "Clicca un giocatore per la sua scheda e lo zaino"
   },
   "caselle": {
     "normale": "Normale",
@@ -90,7 +90,10 @@
     "pareggio": "Pari merito: {nomi}",
     "riga": "{posto}°  {nome}",
     "seme": "Seme della partita: {seme}",
-    "nuova": "Nuova partita"
+    "nuova": "Nuova partita",
+    "titoli": "Titoli",
+    "titoloRiga": "{titolo}: {nomi} ({valore})",
+    "nessunTitolo": "{titolo}: nessuno"
   },
   "inCaricamento": "Caricamento…",
   "registro": {
@@ -152,7 +155,11 @@
     "sfidaFallita": "{nome} fallisce la sfida del {drago}",
     "vento": "Il vento sposta {nome} di {passi}",
     "scivolata": "{nome} scivola sul ghiaccio",
-    "braceBrucia": "La brace brucia le Monete di {nome}"
+    "braceBrucia": "La brace brucia le Monete di {nome}",
+    "bonusMovimento": "Presagio: {valore} passi",
+    "aiutoRimontaMonete": "Aiuto per chi è indietro: +{valore} Monete a {nome}",
+    "aiutoRimontaSfortuna": "Aiuto per chi è indietro: +{valore} al tiro della Sfortuna di {nome}",
+    "titoloAssegnato": "Titolo {titolo} a {nomi} (+{gloria} Gloria)"
   },
   "evento": {
     "sicura": "Sicura",
@@ -483,5 +490,125 @@
     "ritira": "Ritira",
     "segnoRitiro": "(puoi ritirare)",
     "accettaBreve": "Accetta la sfida"
+  },
+  "presagi": {
+    "lunaPiena": {
+      "nome": "Luna piena",
+      "testo": "Le creature sono più forti (+2 alla soglia), ma i loro premi sono doppi."
+    },
+    "mercatoNero": {
+      "nome": "Mercato nero",
+      "testo": "Al Negozio tutto costa la metà, ma gli Scudi non esistono."
+    },
+    "ventoFavorevole": {
+      "nome": "Vento favorevole",
+      "testo": "+1 passo a ogni tiro di movimento."
+    },
+    "annoDiMagra": {
+      "nome": "Anno di magra",
+      "testo": "Le Monete dalle caselle sono dimezzate, ma le creature danno +1 Gloria."
+    },
+    "pellegrinaggio": {
+      "nome": "Pellegrinaggio",
+      "testo": "Il Via dà +2 Gloria in più, ma 3 Monete in meno."
+    },
+    "sentieriAperti": {
+      "nome": "Sentieri aperti",
+      "testo": "Tutte le scorciatoie sono aperte dall'inizio."
+    },
+    "tesoriSepolti": {
+      "nome": "Tesori sepolti",
+      "testo": "Battendo una creatura che può dare una reliquia, la probabilità sale del 25%."
+    },
+    "borsePiene": {
+      "nome": "Borse piene",
+      "testo": "Si parte con 8 Monete, ma al Negozio tutto costa un quarto in più."
+    }
+  },
+  "titoli": {
+    "cacciatore": {
+      "nome": "Cacciatore",
+      "testo": "più creature battute"
+    },
+    "viaggiatore": {
+      "nome": "Viaggiatore",
+      "testo": "più caselle percorse"
+    },
+    "mercante": {
+      "nome": "Mercante",
+      "testo": "più Monete spese al Negozio"
+    },
+    "devoto": {
+      "nome": "Devoto",
+      "testo": "più sfide dei draghi completate"
+    },
+    "collezionista": {
+      "nome": "Collezionista",
+      "testo": "più reliquie a fine partita"
+    },
+    "tesoriere": {
+      "nome": "Tesoriere",
+      "testo": "più Monete a fine partita"
+    },
+    "temerario": {
+      "nome": "Temerario",
+      "testo": "più volte la strada rischiosa negli eventi"
+    },
+    "pellegrino": {
+      "nome": "Pellegrino",
+      "testo": "più giri completati"
+    }
+  },
+  "inizio": {
+    "titolo": "Si comincia!",
+    "presagio": "Presagio di questa partita",
+    "titoli": "Titoli in palio (+{gloria} Gloria a fine partita a chi ne ha di più)",
+    "via": "Inizia",
+    "aiuto": "Clic, Spazio o Invio per iniziare"
+  },
+  "info": {
+    "presagio": "Presagio: {nome}",
+    "titoli": "Titoli: {elenco}",
+    "inTesta": "{nome} ({nomi})",
+    "nessuno": "nessuno"
+  },
+  "battaglia": {
+    "titolo": "{nome} contro {creatura}",
+    "conto": "{dado} + {bonus} = {totale}  (serve {soglia})",
+    "mancato": "Mancato!",
+    "ahi": "Colpito!",
+    "vittoria": "Vittoria!",
+    "sconfitta": "Sconfitta",
+    "gloria": "+{n} Gloria",
+    "monete": "+{n} Monete",
+    "reliquia": "Reliquia trovata!",
+    "penalita": "{testo}"
+  },
+  "finestra": {
+    "scheda": "Scheda",
+    "zaino": "Zaino",
+    "posto": "{posto}° posto",
+    "statistiche": "STATISTICHE",
+    "imprese": "IMPRESE",
+    "spiegaForza": "+{n} ai tiri contro le creature",
+    "spiegaFortuna": "+{n} ai tiri su Fortuna e Sfortuna",
+    "spiegaAstuzia": "aggiusti per giro: {n} (ora {ora})",
+    "creature": "Creature battute: {n}",
+    "caselle": "Caselle percorse: {n}",
+    "giri": "Giri completati: {n}",
+    "spese": "Monete spese: {n}",
+    "rischi": "Strade rischiose: {n}",
+    "sfide": "Sfide dei draghi: {n}{draghi}",
+    "sfidaInCorso": "Sfida del {drago} in corso: {fatti}/{totale} tiri ({tiri})",
+    "titoli": "TITOLI IN PALIO (+{gloria} GLORIA A FINE PARTITA)",
+    "titoloStato": "Tu: {mio} · In testa: {chi}",
+    "oggetti": "OGGETTI ({n}/{max})",
+    "reliquie": "RELIQUIE ({n}/{max})",
+    "vuoto": "vuoto",
+    "tocca": "Tocca un oggetto o una reliquia per leggere cosa fa",
+    "usa": "Usa",
+    "delDrago": "Reliquia del {drago}",
+    "apriZaino": "Zaino",
+    "apriScheda": "Scheda"
   }
 }

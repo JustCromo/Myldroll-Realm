@@ -18,6 +18,7 @@ export class Bottone {
   readonly contenitore: Phaser.GameObjects.Container;
   #sfondo: Phaser.GameObjects.Rectangle;
   #attivo = true;
+  #selezionato = false;
 
   constructor(
     scena: Phaser.Scene,
@@ -48,7 +49,7 @@ export class Bottone {
 
     this.#sfondo.setInteractive({ useHandCursor: true });
     this.#sfondo.on('pointerover', () => this.#attivo && this.#sfondo.setFillStyle(SFONDO_SOPRA));
-    this.#sfondo.on('pointerout', () => this.#sfondo.setFillStyle(SFONDO));
+    this.#sfondo.on('pointerout', () => this.#sfondo.setFillStyle(this.#selezionato ? SFONDO_SOPRA : SFONDO));
     this.#sfondo.on('pointerup', () => {
       if (this.#attivo) alClic();
     });
@@ -62,6 +63,12 @@ export class Bottone {
     this.#attivo = valore;
     this.contenitore.setAlpha(valore ? 1 : 0.45);
     if (!valore) this.#sfondo.setFillStyle(SFONDO);
+  }
+
+  /** Bottone "scelto" (es. la linguetta della pagina aperta): resta evidenziato. */
+  set selezionato(valore: boolean) {
+    this.#selezionato = valore;
+    this.#sfondo.setFillStyle(valore ? SFONDO_SOPRA : SFONDO).setStrokeStyle(valore ? 3 : 2, COLORE_BORDO);
   }
 
   distruggi(): void {

@@ -21,11 +21,25 @@ import { ANIMAZIONI, assegnaAvatar, chiaveAnimazione, fotogrammi, reazione } fro
 import { AVATAR, CASELLE_DISEGNATE, urlAvatar, urlCasella, urlIcona, urlOggetto, urlStruttura } from './risorse.ts';
 import { coloreDrago } from './colori.ts';
 import { probabilitaSfida } from '../engine/draghi.ts';
-import { definizioneDrago, reameAttivo } from '../engine/flusso.ts';
+import {
+  definizioneDrago,
+  definizionePresagio,
+  inTestaPerTitolo,
+  passiDelTiro,
+  probabilitaReliquia,
+  reameAttivo,
+  sogliaCreatura,
+} from '../engine/flusso.ts';
+import { animaBattaglia, type VoceBottino } from './battaglia.ts';
+import { FinestraGiocatore, type Pagina } from './finestraGiocatore.ts';
 import { successiviAttuali } from '../engine/mappa.ts';
 import {
+  descriviPresagio,
   descriviReame,
   descriviSfida,
+  descriviTitolo,
+  nomePresagio,
+  nomeTitolo,
   nomeDrago,
   descriviEffetti,
   descriviReliquia,
@@ -122,14 +136,17 @@ export class ScenaPartita extends Phaser.Scene {
   private ritmo = 1;
   /** Reliquia scelta mentre si decide quale lasciare (con le reliquie al massimo). */
   private reliquiaDaPrendere: string | null = null;
-  private scheda: Phaser.GameObjects.GameObject[] = [];
+  private finestraGiocatore: FinestraGiocatore | null = null;
+  /** Finestra d'inizio con Presagio e titoli: finché è aperta la partita non parte. */
+  private inizio: { oggetti: Phaser.GameObjects.GameObject[]; bottone: Bottone } | null = null;
   private cartello: Phaser.GameObjects.GameObject[] = [];
   private strade!: Phaser.GameObjects.Graphics;
   private immaginiCaselle = new Map<string, Phaser.GameObjects.Image>();
   /** Anelli dei Santuari accesi, ghiaccio e altri segni dei draghi sulla mappa. */
   private segniDraghi: Phaser.GameObjects.GameObject[] = [];
   private nido!: Phaser.GameObjects.Image;
-  private testoDraghi!: Phaser.GameObjects.Text;
+  private testoInfo!: Phaser.GameObjects.Text;
+  private righeDraghi: string[] = [];
 
   constructor() {
     super('Partita');
@@ -142,7 +159,7 @@ export class ScenaPartita extends Phaser.Scene {
 
   /** True quando le animazioni sono finite e si aspetta un umano (strumenti di prova). */
   get prontaPerUmano(): boolean {
-    return !this.occupato && this.regia.attivo?.tipo === 'umano';
+    return !this.occupato && !this.inizio && !this.finestraGiocatore && this.regia.attivo?.tipo === 'umano';
   }
 
   init(dati: DatiScenaPartita): void {
@@ -154,7 +171,8 @@ export class ScenaPartita extends Phaser.Scene {
     this.segniTrappole = [];
     this.sceltaBersaglio = false;
     this.reliquiaDaPrendere = null;
-    this.scheda = [];
+    this.finestraGiocatore = null;
+    this.inizio = null;
     this.cartello = [];
     this.immaginiCaselle = new Map();
     this.segniDraghi = [];
@@ -180,7 +198,7 @@ export class ScenaPartita extends Phaser.Scene {
     for (const icona of ['d12', 'moneta']) {
       if (!this.textures.exists(`icona-${icona}`)) this.load.image(`icona-${icona}`, urlIcona(icona));
     }
-    for (const u of this.regia.stato.contenuti.usabili) {
+    for (const u of [...this.regia.stato.contenuti.usabili, { id: 'gloria' }]) {
       const url = urlOggetto(u.id);
       if (url && !this.textures.exists(`oggetto-${u.id}`)) this.load.image(`oggetto-${u.id}`, url);
     }
@@ -225,7 +243,8 @@ export class ScenaPartita extends Phaser.Scene {
     tasti?.on('keydown-SPACE', () => this.tastoAvanti());
     tasti?.on('keydown-ENTER', () => this.tastoAvanti());
 
-    this.avanza();
+    this.aggiornaPannello();
+    this.mostraInizio();
   }
 
   // ---------- disegno ----------
@@ -252,10 +271,22 @@ export class ScenaPartita extends Phaser.Scene {
     }
     this.aggiornaCaselle();
     // Elenco dei draghi in alto a sinistra sulla mappa.
-    this.testoDraghi = this.add
-      .text(12, 10, '', { ...stile(13), backgroundColor: PALETTE.crema, padding: { x: 8, y: 6 }, lineSpacing: 3 })
+    // Riquadro sopra il nido, al centro dell'anello (lì non ci sono caselle): Presagio, titoli
+    // in palio e draghi. Un clic apre la scheda. Con la mappa generata (tappa 8) avrà un posto suo.
+    this.testoInfo = this.add
+      .text(centroX + 60, centroY - 56, '', {
+        ...stile(12),
+        backgroundColor: PALETTE.crema,
+        padding: { x: 8, y: 5 },
+        lineSpacing: 2,
+        align: 'center',
+        wordWrap: { width: 280 },
+      })
+      .setOrigin(0.5, 1)
       .setDepth(8)
-      .setAlpha(0.92);
+      .setAlpha(0.9)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerup', () => this.apriFinestra(this.indicePerFinestra(), 'scheda'));
   }
 
   /** Sentieri: strade fisse, con quelle chiuse dal Drago del Reame tratteggiate. */
@@ -337,12 +368,117 @@ export class ScenaPartita extends Phaser.Scene {
       const { x, y } = this.pos(id);
       this.segniDraghi.push(this.add.circle(x, y, RAGGIO_CASELLA + 1, numero(PALETTE.crema), 0.55).setStrokeStyle(2, numero(PALETTE.cascate)).setDepth(2));
     }
-    const righe = [testi.drago.attivi];
-    if (comparsi.length === 0) righe.push(testi.drago.nessuno);
-    for (const d of comparsi) righe.push(`● ${nomeDrago(d.id)}${d.reame ? ` (${testi.drago.reame})` : ''}`);
+    const nomi = comparsi.map((d) => `${nomeDrago(d.id).replace(/^Drago (del |della |di |dell'|d')?/, '')}${d.reame ? ` (${testi.drago.reame})` : ''}`);
+    const righe = [`${testi.drago.attivi}: ${nomi.length > 0 ? nomi.join(', ') : testi.drago.nessuno}`];
     const prossimo = stato.draghi.find((d) => !d.comparso && d.turno <= stato.turniTotali);
     if (prossimo) righe.push(formatta(testi.drago.prossimo, { turno: prossimo.turno }));
-    this.testoDraghi.setText(righe.join('\n'));
+    this.righeDraghi = righe;
+    this.aggiornaInfo();
+  }
+
+  /** Presagio, titoli (con chi è in testa) e draghi nel riquadro in alto a sinistra. */
+  private aggiornaInfo(): void {
+    const stato = this.regia.stato;
+    const righe: string[] = [];
+    const presagio = definizionePresagio(stato);
+    if (presagio) righe.push(formatta(testi.info.presagio, { nome: nomePresagio(presagio.id) }));
+    if (stato.titoli.length > 0) {
+      const elenco = stato.titoli.map((id) => {
+        const testa = inTestaPerTitolo(stato, id);
+        return formatta(testi.info.inTesta, {
+          nome: nomeTitolo(id),
+          nomi: testa.giocatori.length === 0 ? testi.info.nessuno : testa.giocatori.map((g) => g.nome).join(', '),
+        });
+      });
+      righe.push(formatta(testi.info.titoli, { elenco: elenco.join(' · ') }));
+    }
+    righe.push(...this.righeDraghi);
+    this.testoInfo.setText(righe.join('\n'));
+  }
+
+  /** Per chi aprire scheda e zaino dai bottoni: l'umano di turno, altrimenti il primo umano. */
+  private indicePerFinestra(): number {
+    const stato = this.regia.stato;
+    const attivo = this.regia.attivo;
+    if (attivo?.tipo === 'umano') return stato.giocatori.indexOf(attivo);
+    return Math.max(0, stato.giocatori.findIndex((g) => g.tipo === 'umano'));
+  }
+
+  private apriFinestra(indice: number, pagina: Pagina): void {
+    this.finestraGiocatore?.chiudi();
+    const stato = this.regia.stato;
+    if (!stato.giocatori[indice]) return;
+    const finestra = new FinestraGiocatore(this, {
+      stato,
+      indice,
+      avatar: this.avatarGiocatori[indice]!,
+      pagina,
+      centro: { x: LARGHEZZA_MAPPA / 2, y: ALTEZZA / 2 },
+      larghezzaSchermo: LARGHEZZA,
+      altezzaSchermo: ALTEZZA,
+      // Si usa solo dallo zaino di chi è di turno, se è umano e il motore lo accetterebbe.
+      puoUsare: (id) => {
+        const g = stato.giocatori[indice]!;
+        if (this.occupato || this.regia.attivo?.id !== g.id || g.tipo !== 'umano') return false;
+        const def = stato.contenuti.usabili.find((u) => u.id === id);
+        if (def?.tipo === 'scambio') return stato.giocatori.some((x) => x.id !== g.id && this.accettabile(this.regia.azioneUsa(id, x.id)));
+        return this.accettabile(def?.tipo === 'dado' ? this.regia.azioneTira(id) : this.regia.azioneUsa(id));
+      },
+      usa: (id) => this.usaUsabile(id),
+    });
+    finestra.alChiudere.push(() => {
+      if (this.finestraGiocatore === finestra) this.finestraGiocatore = null;
+    });
+    this.finestraGiocatore = finestra;
+  }
+
+  /** Finestra d'inizio: il Presagio della partita e i titoli in palio. */
+  private mostraInizio(): void {
+    const stato = this.regia.stato;
+    const presagio = definizionePresagio(stato);
+    if (!presagio && stato.titoli.length === 0) {
+      this.avanza();
+      return;
+    }
+    const cx = LARGHEZZA_MAPPA / 2;
+    const cy = ALTEZZA / 2;
+    const oggetti: Phaser.GameObjects.GameObject[] = [];
+    const velo = this.add.rectangle(0, 0, LARGHEZZA, ALTEZZA, COLORE_BORDO, 0.3).setOrigin(0, 0).setDepth(55).setInteractive();
+    const fondo = this.add.rectangle(cx, cy, 620, 440, COLORE_PANNELLO, 1).setStrokeStyle(3, COLORE_BORDO).setDepth(56);
+    oggetti.push(velo, fondo);
+    const testo = (x: number, y: number, t: string, dimensione: number, colore = COLORE_TESTO) => {
+      const o = this.add.text(x, y, t, { ...stile(dimensione, colore), align: 'center', wordWrap: { width: 560 } }).setOrigin(0.5, 0).setDepth(57);
+      oggetti.push(o);
+      return o;
+    };
+    let y = cy - 200;
+    testo(cx, y, testi.inizio.titolo, 28).setFontStyle('bold');
+    y += 52;
+    if (presagio) {
+      testo(cx, y, testi.inizio.presagio, 13, COLORE_TESTO_SPENTO);
+      testo(cx, y + 20, nomePresagio(presagio.id), 22, PALETTE.rovine).setFontStyle('bold');
+      y += 52 + testo(cx, y + 52, descriviPresagio(presagio.id), 15).height + 16;
+    }
+    if (stato.titoli.length > 0) {
+      testo(cx, y, formatta(testi.inizio.titoli, { gloria: stato.contenuti.regole.titoli.gloria }), 13, COLORE_TESTO_SPENTO);
+      y += 24;
+      for (const id of stato.titoli) {
+        testo(cx, y, `${nomeTitolo(id)}: ${descriviTitolo(id)}`, 16);
+        y += 26;
+      }
+    }
+    const bottone = new Bottone(this, cx, cy + 170, 200, testi.inizio.via, () => this.chiudiInizio(), { altezza: 40 });
+    bottone.contenitore.setDepth(57);
+    testo(cx, cy + 196, testi.inizio.aiuto, 12, COLORE_TESTO_SPENTO);
+    this.inizio = { oggetti, bottone };
+  }
+
+  private chiudiInizio(): void {
+    if (!this.inizio) return;
+    for (const o of this.inizio.oggetti) o.destroy();
+    this.inizio.bottone.distruggi();
+    this.inizio = null;
+    this.avanza();
   }
 
   /** Scorciatoie: tratteggiate e chiare se chiuse, piene se aperte. */
@@ -417,7 +553,7 @@ export class ScenaPartita extends Phaser.Scene {
         .rectangle(PANNELLO_X + 8, y - 4, LARGHEZZA - PANNELLO_X - 16, Y.altezzaGiocatore - 2)
         .setOrigin(0, 0)
         .setInteractive({ useHandCursor: true })
-        .on('pointerup', () => this.mostraScheda(i));
+        .on('pointerup', () => this.apriFinestra(i, 'scheda'));
     });
     this.disegnaTrappole();
 
@@ -428,6 +564,14 @@ export class ScenaPartita extends Phaser.Scene {
     this.testoDado = this.add
       .text(CENTRO_PANNELLO + 16, Y.dado, '', { ...stile(48), fontStyle: 'bold' })
       .setOrigin(0.5);
+    // Zaino e scheda di chi gioca (o del primo umano), a sinistra del dado.
+    for (const [i, pagina] of (['zaino', 'scheda'] as const).entries()) {
+      const testo = pagina === 'zaino' ? testi.finestra.apriZaino : testi.finestra.apriScheda;
+      new Bottone(this, PANNELLO_X + 52, Y.dado - 17 + i * 34, 80, testo, () => this.apriFinestra(this.indicePerFinestra(), pagina), {
+        altezza: 28,
+        dimensioneTesto: 14,
+      });
+    }
     this.bottoneTira = new Bottone(this, CENTRO_PANNELLO, Y.tira, 260, testi.partita.tira, () => this.tiraUmano(), {
       altezza: 40,
     });
@@ -494,6 +638,7 @@ export class ScenaPartita extends Phaser.Scene {
           : [],
       );
     });
+    this.aggiornaInfo();
     const indiceAttivo = attivo ? stato.giocatori.indexOf(attivo) : -1;
     this.rigaAttiva.setVisible(indiceAttivo >= 0).setY(Y.giocatori - 4 + Math.max(0, indiceAttivo) * Y.altezzaGiocatore);
 
@@ -674,7 +819,7 @@ export class ScenaPartita extends Phaser.Scene {
       );
     }
     scelte.forEach((a, i) => {
-      const passi = valore + a;
+      const passi = passiDelTiro(this.regia.stato, valore, a);
       const testo = a === 0 ? formatta(testi.partita.aggiustoNessuno, { passi }) : `${a > 0 ? '+' : ''}${a} (${passi})`;
       const alClic = () => this.inviaSeValida(this.regia.azioneMuovi(a));
       this.bottoniScelta.push(
@@ -869,12 +1014,13 @@ export class ScenaPartita extends Phaser.Scene {
     this.segniScelta.push(immagine);
     this.tweens.add({ targets: immagine, y: immagine.y - 6, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     const bonus = bonusCreatura(stato, g);
-    const percentuale = Math.round(probabilitaRiuscita(c.soglia, bonus) * 100);
+    const soglia = sogliaCreatura(stato, c);
+    const percentuale = Math.round(probabilitaRiuscita(soglia, bonus) * 100);
     const righe = [
       ...(c.rara ? [testi.creatura.rara] : []),
-      formatta(testi.creatura.soglia, { soglia: c.soglia, bonus, percentuale }),
+      formatta(testi.creatura.soglia, { soglia, bonus, percentuale }),
       formatta(testi.creatura.premio, { premio: premioCreatura(c) }),
-      ...(c.reliquia > 0 ? [formatta(testi.creatura.reliquiaPossibile, { percentuale: c.reliquia })] : []),
+      ...(c.reliquia > 0 ? [formatta(testi.creatura.reliquiaPossibile, { percentuale: probabilitaReliquia(stato, c) })] : []),
       formatta(testi.creatura.sconfitta, { penalita: descriviEffetti(c.sconfitta) }),
     ];
     this.testoFinestra(cx, cy - 46, righe.join('\n'), 15).setLineSpacing(4);
@@ -1056,54 +1202,52 @@ export class ScenaPartita extends Phaser.Scene {
     if (!this.occupato) this.inviaSeValida(this.regia.azioneCreatura(scelta));
   }
 
-  /** Scheda di un giocatore sopra tutto: oggetti e reliquie con cosa fanno. Un clic la chiude. */
-  private mostraScheda(indice: number): void {
-    this.chiudiScheda();
+  /**
+   * Scontro animato con la creatura. Il bottino si legge dagli eventi che seguono
+   * (Gloria, Monete, reliquia trovata), fino alla fine del turno.
+   */
+  private async battaglia(evento: Extract<EventoGioco, { tipo: 'tiroCreatura' }>, seguito: EventoGioco[]): Promise<void> {
     const stato = this.regia.stato;
+    const indice = this.indiceGiocatore(evento.giocatore);
     const g = stato.giocatori[indice];
-    if (!g) return;
-    const cx = LARGHEZZA_MAPPA / 2;
-    const cy = ALTEZZA / 2;
-    const velo = this.add.rectangle(0, 0, LARGHEZZA, ALTEZZA, COLORE_BORDO, 0.25).setOrigin(0, 0).setDepth(50).setInteractive();
-    velo.on('pointerup', () => this.chiudiScheda());
-    const fondo = this.add.rectangle(cx, cy, 620, 200, COLORE_PANNELLO, 1).setStrokeStyle(3, COLORE_BORDO).setDepth(51);
-    const righe: string[] = [
-      `${formatta(testi.partita.gloria, { valore: g.gloria })}  ·  ${formatta(testi.partita.monete, { valore: g.monete })}  ·  ${formatta(testi.partita.aggiusti, { n: g.aggiusti })}`,
-      formatta(testi.partita.statistiche, { forza: g.forza, fortuna: g.fortuna, astuzia: g.astuzia, reliquie: g.reliquie.length }),
-      formatta(testi.scheda.creature, { n: g.creatureBattute }),
-      '',
-      `${testi.scheda.usabili} (${g.usabili.length}/${stato.contenuti.regole.maxUsabili})`,
-      ...(g.usabili.length > 0 ? g.usabili.map((id) => `• ${nomeUsabile(id)}: ${descrizioneUsabile(id)}`) : [`• ${testi.scheda.nessuno}`]),
-      '',
-      `${testi.scheda.reliquie} (${g.reliquie.length}/${stato.contenuti.regole.reliquie.massimo})`,
-      ...(g.reliquie.length > 0
-        ? g.reliquie.map((id) => {
-            const def = stato.contenuti.reliquie.find((r) => r.id === id);
-            return `• ${nomeReliquia(id)}: ${def ? descriviReliquia(def.effetto) : ''}`;
-          })
-        : [`• ${testi.scheda.nessuno}`]),
-    ];
-    const corpo = this.add
-      .text(cx - 280, 0, righe.join('\n'), { ...stile(14), lineSpacing: 4, wordWrap: { width: 560 } })
-      .setDepth(52);
-    // Altezza della finestra adattata al contenuto: intestazione 90, testo, piede 40.
-    const altezza = Math.min(ALTEZZA - 40, 90 + corpo.height + 40);
-    const alto = cy - altezza / 2;
-    fondo.setSize(620, altezza).setPosition(cx, cy);
-    fondo.setDisplaySize(620, altezza);
-    corpo.setY(alto + 90);
-    const avatar = this.add.image(cx - 264, alto + 44, `avatar-${this.avatarGiocatori[indice]}`, 0).setScale(2).setDepth(52);
-    const titolo = this.add
-      .text(cx - 216, alto + 44, formatta(testi.scheda.titolo, { nome: g.nome }), { ...stile(24), fontStyle: 'bold' })
-      .setOrigin(0, 0.5)
-      .setDepth(52);
-    const chiudi = this.add.text(cx, alto + altezza - 12, testi.scheda.chiudi, stile(12, COLORE_TESTO_SPENTO)).setOrigin(0.5, 1).setDepth(52);
-    this.scheda = [velo, fondo, avatar, titolo, corpo, chiudi];
-  }
-
-  private chiudiScheda(): void {
-    for (const x of this.scheda) x.destroy();
-    this.scheda = [];
+    const c = stato.contenuti.creature.find((x) => x.id === evento.creatura);
+    if (!g || !c) return;
+    const bottino: VoceBottino[] = [];
+    if (evento.riuscito) {
+      for (const e of seguito) {
+        if (e.tipo === 'turnoFinito' || e.tipo === 'tiroCreatura') break;
+        if (!('giocatore' in e) || e.giocatore !== g.id) continue;
+        if (e.tipo === 'gloria' && e.variazione > 0) bottino.push({ icona: 'oggetto-gloria', testo: formatta(testi.battaglia.gloria, { n: e.variazione }) });
+        if (e.tipo === 'monete' && e.variazione > 0) bottino.push({ icona: 'icona-moneta', testo: formatta(testi.battaglia.monete, { n: e.variazione }) });
+        if (e.tipo === 'reliquiaOfferta') bottino.push({ icona: null, testo: testi.battaglia.reliquia, reliquia: true });
+      }
+    } else {
+      bottino.push({ icona: null, testo: formatta(testi.battaglia.penalita, { testo: descriviEffetti(c.sconfitta) }) });
+    }
+    // La pedina sulla mappa resta ferma durante lo scontro.
+    await animaBattaglia(
+      this,
+      { x: LARGHEZZA_MAPPA / 2, y: ALTEZZA / 2 },
+      {
+        avatar: this.avatarGiocatori[indice]!,
+        nomeGiocatore: g.nome,
+        creatura: c.id,
+        nomeCreatura: nomeCreatura(c.id),
+        rara: c.rara,
+        dado: evento.dado,
+        bonus: evento.bonus,
+        totale: evento.totale,
+        soglia: evento.soglia,
+        riuscito: evento.riuscito,
+        bottino,
+      },
+      {
+        tween: (config) => this.tween(config),
+        attesa: (ms) => this.attesa(ms),
+        attesaFissa: (ms) => this.attesaFissa(ms),
+        ritmo: this.ritmo,
+      },
+    );
   }
 
   /** Cartello in alto sulla mappa con quello che è appena successo, per seguirlo bene. */
@@ -1175,6 +1319,14 @@ export class ScenaPartita extends Phaser.Scene {
 
   /** Spazio/Invio: tira, oppure parte senza aggiusti, oppure esce dal negozio. */
   private tastoAvanti(): void {
+    if (this.inizio) {
+      this.chiudiInizio();
+      return;
+    }
+    if (this.finestraGiocatore) {
+      this.finestraGiocatore.chiudi();
+      return;
+    }
     if (this.occupato) return;
     const azione = this.regia.azioneMuovi(0) ?? this.regia.azioneEsciNegozio();
     if (azione) this.inviaSeValida(azione);
@@ -1253,7 +1405,7 @@ export class ScenaPartita extends Phaser.Scene {
   }
 
   private async animaEventi(eventi: EventoGioco[]): Promise<void> {
-    for (const evento of eventi) {
+    for (const [indiceEvento, evento] of eventi.entries()) {
       const riga = rigaRegistro(evento, this.regia.stato);
       // Per i tiri il risultato si scrive (e la pedina reagisce) solo quando il dado si è fermato.
       const tiro = evento.tipo === 'dadoTirato' || evento.tipo === 'tiroTabella' || evento.tipo === 'tiroEvento' || evento.tipo === 'tiroCreatura';
@@ -1275,9 +1427,17 @@ export class ScenaPartita extends Phaser.Scene {
           await this.attesa(350);
           break;
         }
-        case 'tiroTabella':
-        case 'tiroEvento':
         case 'tiroCreatura': {
+          await this.battaglia(evento, eventi.slice(indiceEvento + 1));
+          reagisci();
+          if (riga) {
+            this.scriviRegistro(riga);
+            this.testoMessaggio.setText(riga);
+          }
+          break;
+        }
+        case 'tiroTabella':
+        case 'tiroEvento': {
           // Prima il d12, poi il totale con i bonus.
           await this.animaDado('icona-d12', 12, evento.dado, evento.totale);
           reagisci();
@@ -1379,6 +1539,18 @@ export class ScenaPartita extends Phaser.Scene {
           }
           break;
         }
+        case 'bonusMovimento':
+        case 'aiutoRimonta':
+          this.aggiornaPannello();
+          if (riga) this.mostraCartello(riga);
+          await this.attesa(500);
+          break;
+        case 'titoloAssegnato':
+          this.aggiornaPannello();
+          for (const id of evento.giocatori) this.numeroVolante(id, `+${evento.gloria}`, PALETTE.gloria);
+          if (riga) this.mostraCartello(riga, PALETTE.gloriaChiaro);
+          await this.attesa(1500);
+          break;
         case 'nuovoTurno':
           this.aggiornaPannello();
           // Le maree aprono e chiudono i bivi a turni alterni.

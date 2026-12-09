@@ -40,5 +40,13 @@
     },
     "tiriSfida": 3,
     "gloriaSfida": 5
+  },
+  "titoli": {
+    "perPartita": 2,
+    "gloria": 5
+  },
+  "rimonta": {
+    "moneteFortuna": 1,
+    "bonusSfortuna": 1
   }
 }

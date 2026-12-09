@@ -20,6 +20,7 @@ import {
   scegliSfida,
   scegliStatistica,
   definizioneDrago,
+  moneteIniziali,
   tira,
   usaPortale,
   usaUsabile,
@@ -93,6 +94,17 @@ export function nuovaPartita(config: ConfigPartita, seme: number): StatoPartita 
     reame: i === scelti.length - 1,
     santuari: [] as string[],
   }));
+  // Poi il Presagio e i titoli bonus in palio.
+  const presagi = config.contenuti.presagi;
+  const presagio = presagi.length > 0 ? presagi[rng.intero(0, presagi.length - 1)]!.id : null;
+  const titoli = config.contenuti.titoli.map((t) => t.id);
+  for (let i = titoli.length - 1; i > 0; i--) {
+    const j = rng.intero(0, i);
+    [titoli[i], titoli[j]] = [titoli[j]!, titoli[i]!];
+  }
+  const sentieriAperti = presagi
+    .find((p) => p.id === presagio)
+    ?.modificatori.some((m) => m.tipo === 'scorciatoieAperte');
 
   return {
     versione: 1,
@@ -107,7 +119,7 @@ export function nuovaPartita(config: ConfigPartita, seme: number): StatoPartita 
       avatar: g.avatar ?? null,
       posizione: config.mappa.partenza,
       gloria: 0,
-      monete: 0,
+      monete: moneteIniziali(config.contenuti, presagio),
       forza: stat,
       fortuna: stat,
       astuzia: stat,
@@ -116,6 +128,8 @@ export function nuovaPartita(config: ConfigPartita, seme: number): StatoPartita 
       moneteSpese: 0,
       reliquie: [],
       creatureBattute: 0,
+      eventiRischiosi: 0,
+      giri: 0,
       sfida: null,
       sfideCompletate: [],
       ritiriUsati: 0,
@@ -129,13 +143,15 @@ export function nuovaPartita(config: ConfigPartita, seme: number): StatoPartita 
     turniTotali: turni.data,
     indiceGiocatore: 0,
     fase: { tipo: 'attesaTiro' },
-    scorciatoieAperte: [],
+    scorciatoieAperte: sentieriAperti ? config.mappa.scorciatoie.map((s) => s.id) : [],
     trappole: [],
     usabileUsato: false,
     mazziEventi: {},
     mazziCreature: {},
     draghi,
     reame: null,
+    presagio,
+    titoli: titoli.slice(0, config.contenuti.regole.titoli.perPartita),
   };
 }
 

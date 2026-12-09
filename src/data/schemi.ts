@@ -3,6 +3,7 @@ import {
   AREE,
   CONTESTI_BONUS,
   EFFETTI_USABILE,
+  MISURE_TITOLO,
   RARITA,
   STATISTICHE,
   TIPI_CASELLA,
@@ -11,6 +12,7 @@ import {
   type DefinizioneCreatura,
   type DefinizioneDrago,
   type DefinizioneEvento,
+  type DefinizionePresagio,
   type DefinizioneReliquia,
   type Effetto,
   type Mappa,
@@ -229,6 +231,8 @@ const SchemaRegole = z
       .refine((d) => d.comparsa.length >= d.perPartita, { message: 'serve un turno di comparsa per ogni drago' })
       .refine((d) => d.comparsa.every((t, i) => i === 0 || t >= d.comparsa[i - 1]!), { message: 'turni di comparsa non in ordine' })
       .refine((d) => d.santuari.min <= d.santuari.max, { message: 'santuari: min oltre max' }),
+    titoli: z.object({ perPartita: Intero(0, 8), gloria: Intero(0, 20) }).strict(),
+    rimonta: z.object({ moneteFortuna: Intero(0, 5), bonusSfortuna: Intero(0, 5) }).strict(),
   })
   .strict()
   .refine((r) => r.statisticaIniziale <= r.statisticaMassima, { message: 'statistica iniziale oltre il massimo' });
@@ -364,6 +368,29 @@ const SchemaDraghi = z
   .min(1)
   .max(50);
 
+const SchemaModificatore = z.discriminatedUnion('tipo', [
+  z.object({ tipo: z.literal('sogliaCreature'), valore: Intero(-5, 5) }).strict(),
+  z.object({ tipo: z.literal('premiCreature'), moltiplicatore: Intero(1, 3) }).strict(),
+  z.object({ tipo: z.literal('gloriaCreatura'), valore: Intero(-3, 3) }).strict(),
+  z.object({ tipo: z.literal('prezzi'), percentuale: Intero(-75, 100) }).strict(),
+  z.object({ tipo: z.literal('escludiUsabili'), usabili: z.array(SchemaId).min(1).max(20) }).strict(),
+  z.object({ tipo: z.literal('movimento'), valore: Intero(-2, 3) }).strict(),
+  z.object({ tipo: z.literal('moneteCaselle'), percentuale: Intero(-75, 100) }).strict(),
+  z.object({ tipo: z.literal('via'), gloria: Intero(-3, 5), monete: Intero(-10, 10) }).strict(),
+  z.object({ tipo: z.literal('scorciatoieAperte') }).strict(),
+  z.object({ tipo: z.literal('probabilitaReliquia'), valore: Intero(-100, 100) }).strict(),
+  z.object({ tipo: z.literal('moneteIniziali'), valore: Intero(0, 30) }).strict(),
+]);
+
+const SchemaPresagi = z
+  .array(z.object({ id: SchemaId, modificatori: z.array(SchemaModificatore).min(1).max(5) }).strict())
+  .min(1)
+  .max(50);
+
+const SchemaTitoli = z
+  .array(z.object({ id: SchemaId, misura: z.enum(MISURE_TITOLO) }).strict())
+  .max(50);
+
 export interface FileContenuti {
   regole: unknown;
   tabelle: unknown;
@@ -373,6 +400,8 @@ export interface FileContenuti {
   creature: unknown;
   reliquie: unknown;
   draghi: unknown;
+  presagi: unknown;
+  titoli: unknown;
 }
 
 /** Controlla i file dei contenuti e li restituisce pronti per il motore. */
@@ -398,6 +427,11 @@ export function caricaContenuti(file: FileContenuti): Contenuti {
     if (idDraghi.has(d.id)) throw new ErroreDati(`Draghi non validi: id ripetuto "${d.id}"`);
     idDraghi.add(d.id);
   }
+  const presagi = SchemaPresagi.safeParse(file.presagi);
+  if (!presagi.success) throw errore('File presagi', presagi);
+  const titoli = SchemaTitoli.safeParse(file.titoli);
+  if (!titoli.success) throw errore('File titoli', titoli);
+  if (titoli.data.length < regole.data.titoli.perPartita) throw new ErroreDati('Titoli non validi: meno titoli di quelli da pescare');
   for (const r of reliquie.data) {
     if (r.drago !== null && !idDraghi.has(r.drago)) throw new ErroreDati(`Reliquie non valide: "${r.id}" è di un drago che non esiste`);
   }
@@ -405,6 +439,8 @@ export function caricaContenuti(file: FileContenuti): Contenuti {
   for (const [nome, lista] of [
     ['Creature', creature.data],
     ['Reliquie', reliquie.data],
+    ['Presagi', presagi.data],
+    ['Titoli', titoli.data],
   ] as const) {
     const visti = new Set<string>();
     for (const x of lista) {
@@ -456,6 +492,15 @@ export function caricaContenuti(file: FileContenuti): Contenuti {
     }
   }
 
+  for (const p of presagi.data) {
+    for (const m of p.modificatori) {
+      if (m.tipo !== 'escludiUsabili') continue;
+      for (const id of m.usabili) {
+        if (!idUsabili.has(id)) throw new ErroreDati(`Presagi non validi: "${p.id}" esclude "${id}", che non è un usabile`);
+      }
+    }
+  }
+
   for (const [area, pesi] of Object.entries(assortimento.data)) {
     for (const id of Object.keys(pesi ?? {})) {
       if (!idUsabili.has(id)) throw new ErroreDati(`Negozi non validi: in "${area}" c'è "${id}", che non è un usabile`);
@@ -472,6 +517,8 @@ export function caricaContenuti(file: FileContenuti): Contenuti {
     creature: creature.data as DefinizioneCreatura[],
     reliquie: reliquie.data as DefinizioneReliquia[],
     draghi: draghi.data as DefinizioneDrago[],
+    presagi: presagi.data as DefinizionePresagio[],
+    titoli: titoli.data,
   });
 }
 

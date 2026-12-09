@@ -26,6 +26,8 @@ export function fileContenuti() {
     creature: leggiJson('creature.json') as Record<string, unknown>[],
     reliquie: leggiJson('reliquie.json') as Record<string, unknown>[],
     draghi: leggiJson('draghi.json') as Record<string, unknown>[],
+    presagi: leggiJson('presagi.json') as Record<string, unknown>[],
+    titoli: leggiJson('titoli.json') as Record<string, unknown>[],
   };
 }
 
@@ -75,9 +77,20 @@ export function senzaAggiusti(stato: StatoPartita): StatoPartita {
   return stato;
 }
 
+/**
+ * Toglie il Presagio pescato (e i suoi effetti iniziali): i test restano indipendenti
+ * dal Presagio. I test sui Presagi lo impostano a mano.
+ */
+export function senzaPresagio(stato: StatoPartita): StatoPartita {
+  stato.presagio = null;
+  stato.scorciatoieAperte = [];
+  for (const g of stato.giocatori) g.monete = 0;
+  return stato;
+}
+
 export function partitaDiProva(seme = 1, turniTotali = 30, giocatori = 2): StatoPartita {
   const nomi = ['Anna', 'Bruno', 'Carla', 'Dario'];
-  return senzaAggiusti(nuovaPartita(
+  return senzaPresagio(senzaAggiusti(nuovaPartita(
     {
       mappa: mappaProva(),
       contenuti: contenutiProva(),
@@ -85,13 +98,13 @@ export function partitaDiProva(seme = 1, turniTotali = 30, giocatori = 2): Stato
       giocatori: nomi.slice(0, giocatori).map((nome) => ({ nome, tipo: 'umano' as const })),
     },
     seme,
-  ));
+  )));
 }
 
 /** Partita su una mappa qualsiasi (file grezzo), tutti umani. */
 export function partitaSuMappa(fileMappa: unknown, giocatori = 2, seme = 1, turniTotali = 30): StatoPartita {
   const nomi = ['Anna', 'Bruno', 'Carla', 'Dario'];
-  return senzaAggiusti(nuovaPartita(
+  return senzaPresagio(senzaAggiusti(nuovaPartita(
     {
       mappa: caricaMappa(fileMappa),
       contenuti: contenutiProva(),
@@ -99,7 +112,7 @@ export function partitaSuMappa(fileMappa: unknown, giocatori = 2, seme = 1, turn
       giocatori: nomi.slice(0, giocatori).map((nome) => ({ nome, tipo: 'umano' as const })),
     },
     seme,
-  ));
+  )));
 }
 
 /** Primo seme per cui il generatore soddisfa la condizione (per forzare i tiri nei test). */

@@ -47,6 +47,10 @@ try {
   await pagina.waitForFunction(() => (window as any).__myldroll?.scenaAttiva() === 'Partita');
   await pagina.waitForTimeout(400);
   await pagina.screenshot({ path: join(cartella, '2-inizio.png') });
+  // Finestra d'inizio con Presagio e titoli: finché è aperta non si gioca.
+  if (await pagina.evaluate(() => (window as any).__myldroll.prontaPerUmano())) throw new Error('la finestra d\'inizio non ferma la partita');
+  await pagina.mouse.click(450, 530);
+  await pagina.waitForTimeout(300);
 
   let tiriUmano = 0;
   let biviUmano = 0;
@@ -100,7 +104,17 @@ try {
     const oggetto = attivo?.usabili?.findIndex((u: string) => /^d\d|dadoDoppio|trappola/.test(u)) ?? -1;
     if (attivo?.tipo === 'umano' && stato.fase.tipo === 'attesaTiro' && oggetto >= 0 && !stato.usabileUsato) {
       await pagina.waitForTimeout(300);
-      if (!foto.has('oggetti')) await scatta('oggetti');
+      if (!foto.has('oggetti')) {
+        await scatta('oggetti');
+        // Zaino dal bottone del pannello, primo oggetto selezionato.
+        await pagina.mouse.click(952, 345);
+        await pagina.waitForTimeout(200);
+        await pagina.mouse.click(189, 251);
+        await pagina.waitForTimeout(200);
+        await scatta('zaino');
+        await pagina.mouse.click(744, 86);
+        await pagina.waitForTimeout(200);
+      }
       await cliccaEControlla(xFila(oggetto, attivo.usabili.length, 116) + 10, 472, stato, `oggetto ${attivo.usabili[oggetto]}`);
       oggettiUmano++;
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'sceltaAggiusto') {
@@ -121,6 +135,12 @@ try {
       if (!foto.has('creatura')) await scatta('creatura');
       // Bottone "Combatti" nella finestra della creatura.
       await cliccaEControlla(320, 500, stato, 'Combatti');
+      if (creatureUmano === 0) {
+        await pagina.waitForTimeout(900);
+        await scatta('battaglia');
+        await pagina.waitForTimeout(1100);
+        await scatta('battaglia-esito');
+      }
       creatureUmano++;
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'sceltaReliquia') {
       await pagina.waitForTimeout(300);
@@ -153,12 +173,16 @@ try {
       }
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'attesaTiro') {
       if (tiriUmano === 0) {
-        // Scheda del giocatore: clic sulla sua riga, foto, clic per chiudere.
+        // Scheda del giocatore: clic sulla sua riga, foto, pagina Zaino, foto, chiusura con la ×.
         await pagina.mouse.click(1090, 90);
         await pagina.waitForTimeout(200);
         await pagina.screenshot({ path: join(cartella, '2c-scheda.png') });
-        await pagina.mouse.click(640, 360);
+        await pagina.mouse.click(682, 158);
+        await pagina.waitForTimeout(200);
+        await pagina.screenshot({ path: join(cartella, '2d-zaino-vuoto.png') });
+        await pagina.mouse.click(744, 86);
         await pagina.waitForTimeout(150);
+        if (!(await pagina.evaluate(() => (window as any).__myldroll.prontaPerUmano()))) throw new Error('la scheda non si chiude');
       }
       await pagina.keyboard.press('Space');
       await pagina.waitForTimeout(100);
