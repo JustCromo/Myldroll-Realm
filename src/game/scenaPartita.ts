@@ -55,21 +55,29 @@ import { scostamentoPedina, type Punto } from './layout.ts';
 import { caricaImmaginiMondo, creaTextureMondo, trasformaTextureMondo } from './disegnoMappa.ts';
 import { caricaGrafica, cornice, giocaEffetto, preparaGrafica } from './caricamento.ts';
 import { audio, suonoPerEvento } from './suoni.ts';
-import { chiaveAnimDrago, chiaveDrago, chiaveEffetto, chiavePresagio, chiaveReliquia, chiaveTitolo } from './fogli.ts';
+import { chiaveAnimCreatura, chiaveCreatura, chiaveAnimDrago, chiaveDrago, chiaveEffetto, chiavePresagio, chiaveReliquia, chiaveTitolo } from './fogli.ts';
 import type { MappaGenerata } from '../mapgen/index.ts';
 import { Regia } from './regia.ts';
 import { RiquadroInCorso } from './riquadroInCorso.ts';
 import { Suggerimento } from './suggerimento.ts';
+import { creaIconeHud, Diario, SchedaGiocatore, TargaTurno } from './hud.ts';
 import type { Velocita } from './impostazioni.ts';
 import { bonusCreatura, costoFuga, prezzoPer } from '../engine/flusso.ts';
 import { probabilitaRiuscita } from '../bots/semplice.ts';
+import { stile, stileEtichetta } from './testo.ts';
 import { rigaRegistro } from './registro.ts';
 
 export const LARGHEZZA = 1280;
 export const ALTEZZA = 720;
-const PANNELLO_X = 900;
-const LARGHEZZA_MAPPA = PANNELLO_X;
-const CENTRO_PANNELLO = PANNELLO_X + (LARGHEZZA - PANNELLO_X) / 2;
+/** La mappa occupa tutto lo schermo; l'interfaccia le sta sopra (layout "Tavolo"). */
+const LARGHEZZA_MAPPA = LARGHEZZA;
+/** Barra delle azioni in basso al centro: chi gioca, il dado, gli oggetti, zaino e scheda. */
+const BARRA = { x: 320, y: ALTEZZA - 118, larghezza: 640, altezza: 112 };
+/** Le scelte (bivio, aggiusti, portale, bersaglio) stanno in fila subito sopra la barra. */
+const CENTRO_SCELTE = LARGHEZZA / 2;
+const Y_SCELTE = BARRA.y - 26;
+/** Bottoni a icona in alto a destra. */
+const LATO_BOTTONE_ALTO = 42;
 /** Caselle 16×16 a grandezza naturale, come nel disegno della mappa (pixel nitidi). */
 const SCALA_CASELLA = 1;
 const RAGGIO_CASELLA = 8;
@@ -79,18 +87,6 @@ const DISTANZA_PEDINA = 8;
  * La mappa sta in coordinate lontane dall'interfaccia (da x = MONDO_X in poi): la vede solo la
  * telecamera della mappa, che si muove e ingrandisce; l'interfaccia la vede la telecamera principale.
  */
-/** Icone delle due righe di numeri di ogni giocatore nel pannello. */
-const ICONE_RIGA = [
-  ['oggetto-gloria', 'icona-moneta', 'icona-aggiusto'],
-  ['icona-forza', 'icona-fortuna', 'icona-astuzia', 'icona-reliquia'],
-] as const;
-
-/** Spiegazione di ogni icona delle righe qui sopra (chiavi di testi.aiuto.valori). */
-const AIUTO_RIGA = [
-  ['gloria', 'monete', 'aggiusti'],
-  ['forza', 'fortuna', 'astuzia', 'reliquie'],
-] as const;
-
 const MONDO_X = 4000;
 /** Ingrandimenti della mappa: il primo (vista intera) si calcola, gli altri sono interi. */
 const ZOOM_INTERI = [1, 2];
@@ -102,24 +98,7 @@ const PAUSA_SCELTA_BOT = 2000;
 const DURATA_DADO = 650;
 const DURATA_CARTELLO = 1700;
 const RITMO: Record<Velocita, number> = { lenta: 1.6, normale: 1, veloce: 0.45 };
-const RIGHE_REGISTRO = 5;
-const ALTEZZA_REGISTRO = 100;
 const LETTERE = ['A', 'B', 'C'];
-
-/** Posizioni verticali del pannello laterale. */
-const Y = {
-  titolo: 10,
-  turno: 40,
-  giocatori: 68,
-  altezzaGiocatore: 56,
-  messaggio: 296,
-  dado: 362,
-  tira: 410,
-  aiutoTira: 433,
-  scelte: 472,
-  registro: 500,
-  legenda: 648,
-};
 
 export interface DatiScenaPartita {
   stato: StatoPartita;
@@ -130,11 +109,6 @@ export interface DatiScenaPartita {
   velocita?: Velocita;
 }
 
-const stile = (dimensione: number, colore = COLORE_TESTO): Phaser.Types.GameObjects.Text.TextStyle => ({
-  fontFamily: 'sans-serif',
-  fontSize: `${dimensione}px`,
-  color: colore,
-});
 
 /** Scena principale: mappa, pedine e pannello laterale. Lo stato vive nel motore, qui si disegna. */
 export class ScenaPartita extends Phaser.Scene {
@@ -150,21 +124,19 @@ export class ScenaPartita extends Phaser.Scene {
   private pedine: Phaser.GameObjects.Sprite[] = [];
   private avatarGiocatori: string[] = [];
   private scorciatoie!: Phaser.GameObjects.Graphics;
-  private testoTurno!: Phaser.GameObjects.Text;
+  private targa!: TargaTurno;
+  private diario!: Diario;
+  private schede: SchedaGiocatore[] = [];
   private testoMessaggio!: Phaser.GameObjects.Text;
+  private testoAiuto!: Phaser.GameObjects.Text;
+  private ritrattoBarra!: Phaser.GameObjects.Sprite;
   private testoDado!: Phaser.GameObjects.Text;
   private iconaDado!: Phaser.GameObjects.Image;
-  private testoRegistro!: Phaser.GameObjects.Text;
-  private righeGiocatori: Phaser.GameObjects.Text[] = [];
-  /** Numeri accanto alle icone (Gloria, Monete, Aggiusti; Forza, Fortuna, Astuzia, Reliquie) di ogni riga. */
-  private valoriGiocatori: Phaser.GameObjects.Text[][] = [];
-  /** Icone degli usabili di ogni giocatore nel pannello. */
-  private iconeGiocatori: Phaser.GameObjects.Image[][] = [];
+  /** Posti degli oggetti nella barra: si usano cliccandoli. */
+  private postiOggetto: Bottone[] = [];
   private segniTrappole: Phaser.GameObjects.Image[] = [];
   /** True mentre l'umano sceglie con chi usare lo Scambio. */
   private sceltaBersaglio = false;
-  private rigaAttiva!: Phaser.GameObjects.Rectangle;
-  private registro: string[] = [];
   private bottoneTira!: Bottone;
   /** Bottoni e segni della scelta in corso (bivio, portale, evento): si tolgono tutti insieme. */
   private bottoniScelta: Bottone[] = [];
@@ -208,9 +180,8 @@ export class ScenaPartita extends Phaser.Scene {
     this.trascinamento = null;
     this.nuovaPartita = dati.nuovaPartita;
     this.pedine = [];
-    this.righeGiocatori = [];
-    this.valoriGiocatori = [];
-    this.iconeGiocatori = [];
+    this.schede = [];
+    this.postiOggetto = [];
     this.segniTrappole = [];
     this.sceltaBersaglio = false;
     this.reliquiaDaPrendere = null;
@@ -220,7 +191,6 @@ export class ScenaPartita extends Phaser.Scene {
     this.immaginiCaselle = new Map();
     this.segniDraghi = [];
     this.ritmo = RITMO[dati.velocita ?? 'normale'];
-    this.registro = [];
     this.bottoniScelta = [];
     this.segniScelta = [];
     this.occupato = false;
@@ -242,10 +212,11 @@ export class ScenaPartita extends Phaser.Scene {
     this.preparaGrafica();
     this.suggerimento = new Suggerimento(this, LARGHEZZA, ALTEZZA);
     this.posizioni = new Map(Object.values(this.regia.stato.mappa.caselle).map((c) => [c.id, { x: MONDO_X + c.x, y: c.y }]));
+    creaIconeHud(this);
     this.disegnaMappa();
     this.creaTelecamera();
     this.creaPedine();
-    this.creaPannello();
+    this.creaInterfaccia();
     this.disegnaDraghi();
 
     const tasti = this.input.keyboard;
@@ -321,20 +292,41 @@ export class ScenaPartita extends Phaser.Scene {
     });
     this.input.on('pointerup', () => (this.trascinamento = null));
 
-    const piccolo = { altezza: 28, dimensioneTesto: 16 };
-    new Bottone(this, 26, 24, 34, '−', () => this.cambiaZoom(-1), piccolo).contenitore.setDepth(9);
-    new Bottone(this, 64, 24, 34, '+', () => this.cambiaZoom(1), piccolo).contenitore.setDepth(9);
-    new Bottone(this, 134, 24, 96, testi.partita.centra, () => this.segui(), { altezza: 28, dimensioneTesto: 13 }).contenitore.setDepth(9);
-    // Suoni sì/no: si ricorda nel browser.
-    const etichettaSuoni = () => (audio.acceso ? testi.partita.suoniSi : testi.partita.suoniNo);
-    const suoni: Bottone = new Bottone(this, 240, 24, 104, etichettaSuoni(), () => {
-      audio.acceso = !audio.acceso;
-      suoni.testo = etichettaSuoni();
-    }, { altezza: 28, dimensioneTesto: 13 });
-    suoni.contenitore.setDepth(9);
-    const aiuto = new Bottone(this, 314, 24, 34, testi.aiuto.bottone, () => this.mostraInizio(true), { altezza: 28, dimensioneTesto: 16 });
-    aiuto.contenitore.setDepth(9);
-    this.suggerimento.aggiungi(aiuto.contenitore.list[0]!, () => testi.aiuto.suggerimentoBottone);
+    this.creaBottoniAlti();
+  }
+
+  /** Bottoni a icona in alto a destra: centra, zoom, suoni, aiuto. */
+  private creaBottoniAlti(): void {
+    const L = LATO_BOTTONE_ALTO;
+    let suoni: Bottone | null = null;
+    const voci: { nome: string; icona?: string; testo?: string; alClic: () => void; aiuto: string }[] = [
+      { nome: 'centra', icona: 'hud-centra', alClic: () => this.segui(), aiuto: testi.hud.centra },
+      { nome: 'zoomMeno', testo: '−', alClic: () => this.cambiaZoom(-1), aiuto: testi.hud.zoomMeno },
+      { nome: 'zoomPiu', testo: '+', alClic: () => this.cambiaZoom(1), aiuto: testi.hud.zoomPiu },
+      {
+        nome: 'suoni',
+        icona: audio.acceso ? 'hud-suono' : 'hud-muto',
+        // Suoni sì/no: si ricorda nel browser.
+        alClic: () => {
+          audio.acceso = !audio.acceso;
+          suoni?.icona?.setTexture(audio.acceso ? 'hud-suono' : 'hud-muto');
+        },
+        aiuto: testi.hud.suoni,
+      },
+      { nome: 'aiuto', testo: testi.aiuto.bottone, alClic: () => this.mostraInizio(true), aiuto: testi.aiuto.suggerimentoBottone },
+    ];
+    voci.forEach((v, i) => {
+      const x = LARGHEZZA - 10 - L / 2 - (voci.length - 1 - i) * (L + 4);
+      const b = new Bottone(this, x, 10 + L / 2, L, v.testo ?? '', v.alClic, {
+        altezza: L,
+        dimensioneTesto: 20,
+        nome: v.nome,
+        ...(v.icona ? { icona: v.icona } : {}),
+      });
+      if (i === 3) suoni = b;
+      b.contenitore.setDepth(10);
+      this.suggerimento.aggiungi(b.contenitore.list[0]!, () => v.aiuto);
+    });
   }
 
   private cambiaZoom(verso: number): void {
@@ -501,6 +493,8 @@ export class ScenaPartita extends Phaser.Scene {
 
   private apriFinestra(indice: number, pagina: Pagina): void {
     this.finestraGiocatore?.chiudi();
+    // Un suggerimento rimasto aperto (il mouse era sopra una scheda) resterebbe sopra la finestra.
+    this.suggerimento.nascondi();
     const stato = this.regia.stato;
     if (!stato.giocatori[indice]) return;
     const finestra = new FinestraGiocatore(this, {
@@ -556,11 +550,11 @@ export class ScenaPartita extends Phaser.Scene {
       if (this.textures.exists(chiave)) oggetti.push(this.add.image(x, y, chiave).setScale(scala).setDepth(57));
     };
     let y = cy - 280;
-    testo(cx, y, rivedi ? testi.aiuto.comeSiGioca : testi.inizio.titolo, 26).setFontStyle('bold');
+    testo(cx, y, rivedi ? testi.aiuto.comeSiGioca : testi.inizio.titolo, 26);
     y += 46;
     // Le regole in quattro righe, ognuna con la sua icona.
     if (!rivedi) {
-      testo(sinistra, y, testi.aiuto.comeSiGioca, 13, COLORE_TESTO_SPENTO, false).setFontStyle('bold');
+      testo(sinistra, y, testi.aiuto.comeSiGioca, 13, COLORE_TESTO_SPENTO, false);
       y += 22;
     }
     const icone = ['oggetto-gloria', 'icona-d12', 'casella-creatura', 'icona-moneta'];
@@ -574,7 +568,7 @@ export class ScenaPartita extends Phaser.Scene {
     y += 14;
     if (presagio) {
       testo(cx, y, testi.inizio.presagio, 13, COLORE_TESTO_SPENTO);
-      const nome = testo(cx, y + 18, nomePresagio(presagio.id), 20, PALETTE.rovine).setFontStyle('bold');
+      const nome = testo(cx, y + 18, nomePresagio(presagio.id), 20, PALETTE.rovine);
       icona(cx - nome.width / 2 - 20, y + 18 + nome.height / 2, chiavePresagio(presagio.id), 2);
       y += 48 + testo(cx, y + 46, descriviPresagio(presagio.id), 14).height + 14;
     }
@@ -651,115 +645,95 @@ export class ScenaPartita extends Phaser.Scene {
     if (pedina.anims.currentAnim?.key !== chiave) pedina.play(chiave);
   }
 
-  private creaPannello(): void {
-    this.add.rectangle(PANNELLO_X, 0, LARGHEZZA - PANNELLO_X, ALTEZZA, COLORE_PANNELLO).setOrigin(0, 0);
-    this.add.rectangle(PANNELLO_X, 0, 3, ALTEZZA, COLORE_BORDO).setOrigin(0, 0);
-    this.rigaAttiva = this.add
-      .rectangle(PANNELLO_X + 8, Y.giocatori - 4, LARGHEZZA - PANNELLO_X - 16, Y.altezzaGiocatore - 2, COLORE_RIGA_ATTIVA)
-      .setOrigin(0, 0);
-
-    this.add.text(CENTRO_PANNELLO, Y.titolo, testi.titolo, stile(22)).setOrigin(0.5, 0);
-    this.testoTurno = this.add.text(CENTRO_PANNELLO, Y.turno, '', stile(16)).setOrigin(0.5, 0);
-
-    this.regia.stato.giocatori.forEach((_g, i) => {
-      const y = Y.giocatori + i * Y.altezzaGiocatore;
-      this.add.image(PANNELLO_X + 32, y + 22, `avatar-${this.avatarGiocatori[i]}`, 0);
-      this.righeGiocatori.push(this.add.text(PANNELLO_X + 56, y, '', stile(13)));
-      // Due righe di icone col numero accanto.
-      const valori: Phaser.GameObjects.Text[] = [];
-      for (const [r, icone] of ICONE_RIGA.entries()) {
-        icone.forEach((icona, k) => {
-          const x = PANNELLO_X + 64 + k * 62;
-          const yy = y + 25 + r * 18;
-          this.add.image(x, yy, icona);
-          const valore = this.add.text(x + 11, yy, '', stile(13)).setOrigin(0, 0.5);
-          valori.push(valore);
-          // Passando col mouse su icona o numero si legge cosa sono.
-          const zona = this.add.zone(x + 18, yy, 46, 18);
-          this.suggerimento.aggiungi(zona, () => formatta(testi.aiuto.valori[AIUTO_RIGA[r]![k]!], { max: this.regia.stato.contenuti.regole.reliquie.massimo }));
-        });
-      }
-      this.valoriGiocatori.push(valori);
-      this.iconeGiocatori.push([]);
-      // Clic sulla riga: scheda del giocatore (oggetti e reliquie spiegati).
-      this.add
-        .rectangle(PANNELLO_X + 8, y - 4, LARGHEZZA - PANNELLO_X - 16, Y.altezzaGiocatore - 2)
-        .setOrigin(0, 0)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerup', () => this.apriFinestra(i, 'scheda'));
-    });
+  /** Schede dei giocatori, targa del turno, barra delle azioni e diario. */
+  private creaInterfaccia(): void {
+    const stato = this.regia.stato;
+    const regole = stato.contenuti.regole;
+    this.schede = stato.giocatori.map(
+      (_g, i) =>
+        new SchedaGiocatore(this, i, this.avatarGiocatori[i]!, regole.maxUsabili, this.suggerimento, () => this.apriFinestra(i, 'scheda'), (k: string) =>
+          formatta(testi.aiuto.valori[k as keyof typeof testi.aiuto.valori] ?? '', { max: regole.reliquie.massimo }),
+        ),
+    );
+    this.targa = new TargaTurno(this, LARGHEZZA / 2);
+    this.diario = new Diario(this, 10, ALTEZZA - Diario.ALTEZZA - 6);
+    this.creaBarra();
     this.disegnaTrappole();
-
-    this.testoMessaggio = this.add
-      .text(CENTRO_PANNELLO, Y.messaggio, '', { ...stile(17), align: 'center', wordWrap: { width: 350 } })
-      .setOrigin(0.5, 0);
-    this.iconaDado = this.add.image(CENTRO_PANNELLO - 48, Y.dado, 'icona-d12').setScale(3);
-    this.testoDado = this.add
-      .text(CENTRO_PANNELLO + 16, Y.dado, '', { ...stile(48), fontStyle: 'bold' })
-      .setOrigin(0.5);
-    // Zaino e scheda di chi gioca (o del primo umano), a sinistra del dado.
-    for (const [i, pagina] of (['zaino', 'scheda'] as const).entries()) {
-      const testo = pagina === 'zaino' ? testi.finestra.apriZaino : testi.finestra.apriScheda;
-      new Bottone(this, PANNELLO_X + 52, Y.dado - 17 + i * 34, 80, testo, () => this.apriFinestra(this.indicePerFinestra(), pagina), {
-        altezza: 28,
-        dimensioneTesto: 14,
-        icona: `icona-${pagina}`,
-      });
-    }
-    this.bottoneTira = new Bottone(this, CENTRO_PANNELLO, Y.tira, 260, testi.partita.tira, () => this.tiraUmano(), {
-      altezza: 40,
-    });
-    this.add.text(CENTRO_PANNELLO, Y.aiutoTira, testi.partita.tiraAiuto, stile(12, COLORE_TESTO_SPENTO)).setOrigin(0.5, 0);
-
-    this.add.text(PANNELLO_X + 18, Y.registro, testi.partita.registro, stile(12, COLORE_TESTO_SPENTO));
-    this.testoRegistro = this.add.text(PANNELLO_X + 18, Y.registro + 18, '', {
-      ...stile(13),
-      lineSpacing: 3,
-      wordWrap: { width: 350 },
-    });
-
-    this.creaLegenda();
   }
 
-  private creaLegenda(): void {
-    const tipi = Object.keys(COLORI_CASELLA) as (keyof typeof COLORI_CASELLA)[];
-    this.add.text(PANNELLO_X + 18, Y.legenda - 22, testi.partita.legenda, stile(12, COLORE_TESTO_SPENTO));
-    this.add.text(LARGHEZZA - 16, Y.legenda - 22, testi.partita.scheda, stile(11, COLORE_TESTO_SPENTO)).setOrigin(1, 0);
-    tipi.forEach((tipo, i) => {
-      const x = PANNELLO_X + 26 + (i % 4) * 90;
-      const y = Y.legenda + Math.floor(i / 4) * 22;
-      if ((CASELLE_DISEGNATE as readonly string[]).includes(tipo)) this.add.image(x, y, `casella-${tipo}`);
-      else this.add.circle(x, y, 7, COLORI_CASELLA[tipo]).setStrokeStyle(2, COLORE_BORDO);
-      this.add.text(x + 12, y, testi.caselle[tipo], stile(12)).setOrigin(0, 0.5);
-      this.suggerimento.aggiungi(this.add.zone(x + 36, y, 86, 20), () => testi.aiuto.caselle[tipo]);
-    });
+  private creaBarra(): void {
+    const { x, y, larghezza, altezza } = BARRA;
+    cornice(this, x + larghezza / 2, y + altezza / 2, larghezza, altezza).setDepth(10);
+    // Chi gioca: ritratto e cosa deve fare.
+    this.add.rectangle(x + 46, y + 50, 64, 64, numero(PALETTE.gloriaChiaro)).setStrokeStyle(3, COLORE_BORDO).setDepth(11);
+    this.ritrattoBarra = this.add.sprite(x + 46, y + 50, `avatar-${this.avatarGiocatori[0]}`, 0).setScale(2).setDepth(12);
+    this.testoMessaggio = this.add.text(x + 90, y + 12, '', stile(17, COLORE_TESTO, { larghezza: 168, interlinea: -2 })).setDepth(11);
+    this.testoAiuto = this.add.text(x + 90, y + 60, '', stile(12, COLORE_TESTO_SPENTO, { larghezza: 168, interlinea: -2 })).setDepth(11);
+    // Il dado: un grande bottone dorato, col risultato accanto all'icona.
+    const xDado = x + 330;
+    this.bottoneTira = new Bottone(this, xDado, y + 48, 128, '', () => this.tiraUmano(), { altezza: 82, principale: true, nome: 'tira' });
+    this.bottoneTira.contenitore.setDepth(11);
+    this.iconaDado = this.add.image(xDado - 28, y + 46, 'icona-d12').setScale(3).setDepth(12);
+    this.testoDado = this.add.text(xDado + 32, y + 46, '', stile(30, COLORE_TESTO, { bordo: PALETTE.crema })).setOrigin(0.5).setDepth(12);
+    this.add.text(xDado, y + 96, testi.hud.tira, stileEtichetta(9, COLORE_TESTO_SPENTO)).setOrigin(0.5).setDepth(11);
+    // Posti degli oggetti di chi gioca.
+    const max = this.regia.stato.contenuti.regole.maxUsabili;
+    const passo = Math.min(62, Math.floor(180 / Math.max(1, max)));
+    const xOggetti = x + 432;
+    for (let k = 0; k < max; k++) {
+      // Posto vuoto: una casella chiara; il bottone compare solo quando c'è un oggetto.
+      const casella = this.add.rectangle(xOggetti + k * passo, y + 42, passo - 10, 50, numero(PALETTE.pergamena));
+      casella.setStrokeStyle(2, numero(PALETTE.terra)).setDepth(11);
+      this.suggerimento.aggiungi(casella, () => this.spiegaPosto(k));
+      const b = new Bottone(this, xOggetti + k * passo, y + 42, passo - 6, '', () => this.usaPosto(k), {
+        altezza: 56,
+        icona: 'oggetto-gloria',
+        scalaIcona: 2,
+        nome: `oggetto-${k}`,
+      });
+      b.contenitore.setDepth(11);
+      this.suggerimento.aggiungi(b.contenitore.list[0]!, () => this.spiegaPosto(k));
+      this.postiOggetto.push(b);
+    }
+    this.add.text(xOggetti + ((max - 1) * passo) / 2, y + 86, testi.hud.oggetti, stileEtichetta(9, COLORE_TESTO_SPENTO)).setOrigin(0.5, 0).setDepth(11);
+    for (const [i, pagina] of (['zaino', 'scheda'] as const).entries()) {
+      const b = new Bottone(this, x + larghezza - 34, y + 30 + i * 48, 46, '', () => this.apriFinestra(this.indicePerFinestra(), pagina), {
+        altezza: 42,
+        icona: `icona-${pagina}`,
+        scalaIcona: 2,
+        nome: pagina,
+      });
+      b.contenitore.setDepth(11);
+      this.suggerimento.aggiungi(b.contenitore.list[0]!, () => (pagina === 'zaino' ? testi.finestra.apriZaino : testi.finestra.apriScheda));
+    }
+  }
+
+  /** Oggetto nel posto `k` di chi gioca: nome e cosa fa. */
+  private spiegaPosto(k: number): string | null {
+    const id = this.regia.attivo?.usabili[k];
+    return id ? `${nomeUsabile(id)}\n${descrizioneUsabile(id)}` : testi.hud.postoVuoto;
+  }
+
+  private usaPosto(k: number): void {
+    const id = this.regia.attivo?.usabili[k];
+    if (id) this.usaUsabile(id);
   }
 
   private aggiornaPannello(): void {
     const stato = this.regia.stato;
-    this.testoTurno.setText(formatta(testi.partita.turno, { turno: stato.turno, totale: stato.turniTotali }));
+    this.targa.aggiorna(stato.turno, stato.turniTotali);
     const attivo = this.regia.attivo;
-    const maxUsabili = stato.contenuti.regole.maxUsabili;
-
-    stato.giocatori.forEach((g, i) => {
-      let nome = g.tipo === 'bot' ? `${g.nome} (${testi.partita.segnaBot})` : g.nome;
-      if (g.turniDaSaltare > 0) nome += ` · ${testi.partita.saltaTurnoSegno}`;
-      this.righeGiocatori[i]!.setText(nome);
-      const numeri = [g.gloria, g.monete, g.aggiusti, g.forza, g.fortuna, g.astuzia, g.reliquie.length];
-      this.valoriGiocatori[i]!.forEach((t, k) => t.setText(String(numeri[k])));
-
-      // Icone degli usabili (fino al massimo) a destra della riga; i posti vuoti restano vuoti.
-      for (const icona of this.iconeGiocatori[i]!) icona.destroy();
-      const y = Y.giocatori + i * Y.altezzaGiocatore + 8;
-      this.iconeGiocatori[i] = g.usabili.flatMap((id, k) =>
-        this.textures.exists(`oggetto-${id}`)
-          ? [this.add.image(LARGHEZZA - 22 - (maxUsabili - 1 - k) * 20, y, `oggetto-${id}`)]
-          : [],
-      );
-    });
+    stato.giocatori.forEach((g, i) => this.schede[i]?.aggiorna(g, g === attivo));
     this.aggiornaInfo();
-    const indiceAttivo = attivo ? stato.giocatori.indexOf(attivo) : -1;
-    this.rigaAttiva.setVisible(indiceAttivo >= 0).setY(Y.giocatori - 4 + Math.max(0, indiceAttivo) * Y.altezzaGiocatore);
+    if (attivo) {
+      const indice = stato.giocatori.indexOf(attivo);
+      const avatar = this.avatarGiocatori[indice]!;
+      if (this.ritrattoBarra.texture.key !== `avatar-${avatar}`) this.ritrattoBarra.setTexture(`avatar-${avatar}`, 0).play(chiaveAnimazione(avatar, 'fermo'));
+      else if (!this.ritrattoBarra.anims.isPlaying) this.ritrattoBarra.play(chiaveAnimazione(avatar, 'fermo'));
+    }
+    this.aggiornaPosti();
+    this.testoAiuto.setText(this.aiutoFase());
+    this.testoAiuto.setY(this.testoMessaggio.y + this.testoMessaggio.height + 4);
 
     const fase = stato.fase;
     if (!attivo) {
@@ -789,14 +763,49 @@ export class ScenaPartita extends Phaser.Scene {
   }
 
   private scriviRegistro(riga: string): void {
-    this.registro.push(riga);
-    if (this.registro.length > RIGHE_REGISTRO) this.registro.shift();
-    this.testoRegistro.setText(this.registro.join('\n'));
-    // Le righe lunghe vanno a capo: se il testo non ci sta, si tolgono le più vecchie.
-    while (this.testoRegistro.height > ALTEZZA_REGISTRO && this.registro.length > 1) {
-      this.registro.shift();
-      this.testoRegistro.setText(this.registro.join('\n'));
+    this.diario.scrivi(riga);
+  }
+
+  /** Riga di aiuto sotto il messaggio della barra: cosa si può fare adesso. */
+  private aiutoFase(): string {
+    const attivo = this.regia.attivo;
+    if (!attivo || this.regia.finita) return '';
+    if (attivo.tipo === 'bot') return testi.hud.aiutoBot;
+    switch (this.regia.stato.fase.tipo) {
+      case 'attesaTiro':
+        return this.sceltaBersaglio ? testi.hud.aiutoBersaglio : attivo.usabili.length > 0 ? testi.hud.aiutoTiroOggetti : testi.hud.aiutoTiro;
+      case 'sceltaBivio':
+        return testi.hud.aiutoBivio;
+      case 'sceltaAggiusto':
+        return testi.hud.aiutoAggiusto;
+      case 'sceltaPortale':
+        return testi.hud.aiutoPortale;
+      default:
+        return '';
     }
+  }
+
+  /** Posti degli oggetti nella barra: gli oggetti di chi gioca, usabili solo quando il motore li accetta. */
+  private aggiornaPosti(): void {
+    const g = this.regia.attivo;
+    const puoUsare = !!g && g.tipo === 'umano' && !this.occupato && !this.sceltaBersaglio && this.regia.stato.fase.tipo === 'attesaTiro';
+    this.postiOggetto.forEach((b, k) => {
+      const id = g?.usabili[k];
+      const chiave = id ? `oggetto-${id}` : null;
+      if (chiave && this.textures.exists(chiave)) b.icona?.setTexture(chiave);
+      b.contenitore.setVisible(!!id);
+      if (!id || !g || !puoUsare) {
+        b.attivo = false;
+        return;
+      }
+      const def = this.regia.stato.contenuti.usabili.find((u) => u.id === id);
+      const azione = def?.tipo === 'dado' ? this.regia.azioneTira(id) : this.regia.azioneUsa(id);
+      // Lo Scambio chiede prima il bersaglio: è attivo se c'è almeno un altro giocatore da scegliere.
+      b.attivo =
+        def?.tipo === 'scambio'
+          ? this.regia.stato.giocatori.some((x) => x.id !== g.id && this.accettabile(this.regia.azioneUsa(id, x.id)))
+          : this.accettabile(azione);
+    });
   }
 
   // ---------- scelte (bivio, portale, evento) ----------
@@ -835,44 +844,12 @@ export class ScenaPartita extends Phaser.Scene {
     if (fase.tipo === 'sceltaAggiusto') this.mostraAggiusti(fase.valore, fase.ritiro);
     if (fase.tipo === 'attesaTiro') {
       if (this.sceltaBersaglio) this.mostraBersagli();
-      else this.mostraUsabili();
     }
   }
 
   /** True se il motore accetterebbe l'azione adesso (prova su una copia, nulla cambia). */
   private accettabile(azione: Azione | null): boolean {
     return azione !== null && applicaAzione(this.regia.stato, azione).ok;
-  }
-
-  /** Bottoni degli usabili dell'umano di turno, prima del tiro. */
-  private mostraUsabili(): void {
-    const g = this.regia.attivo;
-    if (!g || g.usabili.length === 0) return;
-    const larghezza = 116;
-    g.usabili.forEach((id, i) => {
-      const def = this.regia.stato.contenuti.usabili.find((u) => u.id === id);
-      const azione = def?.tipo === 'dado' ? this.regia.azioneTira(id) : this.regia.azioneUsa(id);
-      // Lo Scambio chiede prima il bersaglio: è attivo se c'è almeno un altro giocatore da scegliere.
-      const attivo =
-        def?.tipo === 'scambio'
-          ? this.regia.stato.giocatori.some((x) => x.id !== g.id && this.accettabile(this.regia.azioneUsa(id, x.id)))
-          : this.accettabile(azione);
-      const b = new Bottone(
-        this,
-        CENTRO_PANNELLO + (i - (g.usabili.length - 1) / 2) * (larghezza + 6),
-        Y.scelte,
-        larghezza,
-        nomeBreve(id),
-        () => this.usaUsabile(id),
-        {
-          altezza: 34,
-          dimensioneTesto: 13,
-          ...(this.textures.exists(`oggetto-${id}`) ? { icona: `oggetto-${id}` } : {}),
-        },
-      );
-      b.attivo = attivo;
-      this.bottoniScelta.push(b);
-    });
   }
 
   private usaUsabile(id: string): void {
@@ -892,10 +869,10 @@ export class ScenaPartita extends Phaser.Scene {
     const g = this.regia.attivo;
     if (!g) return;
     const altri = this.regia.stato.giocatori.filter((x) => x.id !== g.id);
-    const larghezza = Math.floor(360 / (altri.length + 1)) - 6;
+    const larghezza = Math.min(150, Math.floor(560 / (altri.length + 1)) - 6);
     [...altri.map((x) => ({ testo: x.nome, id: x.id as string | null })), { testo: testi.partita.annulla, id: null }].forEach(
       (voce, i, tutte) => {
-        const x = CENTRO_PANNELLO + (i - (tutte.length - 1) / 2) * (larghezza + 6);
+        const x = CENTRO_SCELTE + (i - (tutte.length - 1) / 2) * (larghezza + 6);
         const alClic = () => {
           this.sceltaBersaglio = false;
           if (voce.id === null) {
@@ -903,7 +880,7 @@ export class ScenaPartita extends Phaser.Scene {
             this.aggiornaControlli();
           } else this.inviaSeValida(this.regia.azioneUsa('scambio', voce.id));
         };
-        this.bottoniScelta.push(new Bottone(this, x, Y.scelte, larghezza, voce.testo, alClic, { altezza: 34, dimensioneTesto: 13 }));
+        this.bottoniScelta.push(new Bottone(this, x, Y_SCELTE, larghezza, voce.testo, alClic, { altezza: 34, dimensioneTesto: 13 }));
         if (voce.id !== null) {
           const altro = this.regia.stato.giocatori.find((p) => p.id === voce.id);
           if (altro) this.evidenziaCasella(altro.posizione, null, alClic);
@@ -920,12 +897,12 @@ export class ScenaPartita extends Phaser.Scene {
     const massimo = Math.min(2, g.aggiusti);
     for (let a = -massimo; a <= massimo; a++) if (valore + a >= 1) scelte.push(a);
     const posti = scelte.length + (ritiro ? 1 : 0);
-    const larghezza = Math.floor(370 / posti) - 6;
+    const larghezza = Math.min(150, Math.floor(560 / posti) - 6);
     if (ritiro) {
       // "Ritira" per ultimo nella fila.
-      const x = CENTRO_PANNELLO + (posti - 1 - (posti - 1) / 2) * (larghezza + 6);
+      const x = CENTRO_SCELTE + (posti - 1 - (posti - 1) / 2) * (larghezza + 6);
       this.bottoniScelta.push(
-        new Bottone(this, x, Y.scelte, larghezza, testi.drago.ritira, () => this.inviaSeValida(this.regia.azioneRitira()), {
+        new Bottone(this, x, Y_SCELTE, larghezza, testi.drago.ritira, () => this.inviaSeValida(this.regia.azioneRitira()), {
           altezza: 34,
           dimensioneTesto: 13,
         }),
@@ -936,7 +913,8 @@ export class ScenaPartita extends Phaser.Scene {
       const testo = a === 0 ? formatta(testi.partita.aggiustoNessuno, { passi }) : `${a > 0 ? '+' : ''}${a} (${passi})`;
       const alClic = () => this.inviaSeValida(this.regia.azioneMuovi(a));
       this.bottoniScelta.push(
-        new Bottone(this, CENTRO_PANNELLO + (i - (posti - 1) / 2) * (larghezza + 6), Y.scelte, larghezza, testo, alClic, {
+        new Bottone(this, CENTRO_SCELTE + (i - (posti - 1) / 2) * (larghezza + 6), Y_SCELTE, larghezza, testo, alClic, {
+          nome: `aggiusto${a > 0 ? '+' : ''}${a}`,
           altezza: 34,
           dimensioneTesto: 13,
         }),
@@ -953,8 +931,9 @@ export class ScenaPartita extends Phaser.Scene {
     const stato = this.regia.stato;
     const cx = LARGHEZZA_MAPPA / 2;
     const cy = ALTEZZA / 2;
+    this.velo();
     const fondo = cornice(this, cx, cy, 600, 380).setDepth(30);
-    const titolo = this.add.text(cx, cy - 172, testi.negozio.titolo, { ...stile(24), fontStyle: 'bold' }).setOrigin(0.5, 0).setDepth(31);
+    const titolo = this.add.text(cx, cy - 172, testi.negozio.titolo, { ...stile(24) }).setOrigin(0.5, 0).setDepth(31);
     const monete = this.add.image(cx - 60, cy - 124, 'icona-moneta').setScale(2).setDepth(31);
     const testoMonete = this.add
       .text(cx - 44, cy - 124, formatta(testi.negozio.monete, { monete: g.monete }), stile(16))
@@ -970,7 +949,7 @@ export class ScenaPartita extends Phaser.Scene {
       const segni: Phaser.GameObjects.GameObject[] = [carta];
       if (this.textures.exists(`oggetto-${id}`)) segni.push(this.add.image(x, cy - 60, `oggetto-${id}`).setScale(3).setDepth(32));
       segni.push(
-        this.add.text(x, cy - 24, nomeUsabile(id), { ...stile(15), fontStyle: 'bold' }).setOrigin(0.5, 0).setDepth(32),
+        this.add.text(x, cy - 24, nomeUsabile(id), { ...stile(15) }).setOrigin(0.5, 0).setDepth(32),
         this.add
           .text(x, cy - 2, descrizioneUsabile(id), { ...stile(12), align: 'center', wordWrap: { width: 160 } })
           .setOrigin(0.5, 0)
@@ -987,12 +966,12 @@ export class ScenaPartita extends Phaser.Scene {
           : g.monete < prezzo
             ? testi.negozio.senzaMonete
             : testi.negozio.compra;
-      const b = new Bottone(this, x, cy + 92, 160, testo, () => this.compra(id), { altezza: 30, dimensioneTesto: 13 });
+      const b = new Bottone(this, x, cy + 92, 160, testo, () => this.compra(id), { altezza: 30, dimensioneTesto: 13, nome: `compra-${i}` });
       b.contenitore.setDepth(32);
       b.attivo = attivo && this.accettabile(this.regia.azioneCompra(id));
       this.bottoniScelta.push(b);
     });
-    const esci = new Bottone(this, cx, cy + 160, 200, testi.negozio.esci, () => this.esciNegozio(), { altezza: 34, dimensioneTesto: 15 });
+    const esci = new Bottone(this, cx, cy + 160, 200, testi.negozio.esci, () => this.esciNegozio(), { altezza: 34, dimensioneTesto: 15, nome: 'esci' });
     esci.contenitore.setDepth(32);
     esci.attivo = attivo;
     this.bottoniScelta.push(esci);
@@ -1029,8 +1008,8 @@ export class ScenaPartita extends Phaser.Scene {
       this.bottoniScelta.push(
         new Bottone(
           this,
-          CENTRO_PANNELLO + (i - (opzioni.length - 1) / 2) * 120,
-          Y.scelte,
+          CENTRO_SCELTE + (i - (opzioni.length - 1) / 2) * 120,
+          Y_SCELTE,
           110,
           formatta(testi.partita.strada, { lettera }),
           () => this.scegliBivio(id),
@@ -1044,11 +1023,12 @@ export class ScenaPartita extends Phaser.Scene {
     this.evidenziaCasella(destinazione, null, null);
     const testoUsa = prezzo > 0 ? formatta(testi.portale.usa, { prezzo }) : testi.portale.usaGratis;
     this.bottoniScelta.push(
-      new Bottone(this, CENTRO_PANNELLO - 85, Y.scelte, 165, testoUsa, () => this.scegliPortale(true), {
+      new Bottone(this, CENTRO_SCELTE - 85, Y_SCELTE, 165, testoUsa, () => this.scegliPortale(true), {
+        nome: 'portaleUsa',
         altezza: 36,
         dimensioneTesto: 13,
       }),
-      new Bottone(this, CENTRO_PANNELLO + 92, Y.scelte, 150, testi.portale.resta, () => this.scegliPortale(false), {
+      new Bottone(this, CENTRO_SCELTE + 92, Y_SCELTE, 150, testi.portale.resta, () => this.scegliPortale(false), {
         altezza: 36,
         dimensioneTesto: 14,
       }),
@@ -1064,8 +1044,9 @@ export class ScenaPartita extends Phaser.Scene {
     const cy = ALTEZZA / 2;
     const larghezza = 560;
 
+    this.velo();
     const fondo = cornice(this, cx, cy, larghezza, 360).setDepth(30);
-    const titolo = this.add.text(cx, cy - 150, t.titolo, { ...stile(24), fontStyle: 'bold' }).setOrigin(0.5, 0).setDepth(31);
+    const titolo = this.add.text(cx, cy - 150, t.titolo, { ...stile(24) }).setOrigin(0.5, 0).setDepth(31);
     const testo = this.add
       .text(cx, cy - 112, t.testo, { ...stile(16), align: 'center', wordWrap: { width: larghezza - 60 } })
       .setOrigin(0.5, 0)
@@ -1079,7 +1060,7 @@ export class ScenaPartita extends Phaser.Scene {
       larghezza - 40,
       `${testi.evento.sicura}: ${t.sicura}`,
       () => this.scegliEvento('sicura'),
-      { altezza: 56, dimensioneTesto: 14, aCapo: true },
+      { altezza: 56, dimensioneTesto: 14, aCapo: true, nome: 'sicura' },
     );
     const rischiosa = new Bottone(
       this,
@@ -1088,7 +1069,7 @@ export class ScenaPartita extends Phaser.Scene {
       larghezza - 40,
       `${testi.evento.rischiosa}: ${t.rischiosa}`,
       () => this.scegliEvento('rischiosa'),
-      { altezza: 96, dimensioneTesto: 14, aCapo: true },
+      { altezza: 96, dimensioneTesto: 14, aCapo: true, nome: 'rischiosa' },
     );
     for (const b of [sicura, rischiosa]) {
       b.contenitore.setDepth(31);
@@ -1097,13 +1078,20 @@ export class ScenaPartita extends Phaser.Scene {
     }
   }
 
+  /** Velo scuro dietro una finestra di scelta: la finestra risalta, il resto passa in secondo piano. */
+  private velo(): void {
+    this.suggerimento.nascondi();
+    this.segniScelta.push(this.add.rectangle(0, 0, LARGHEZZA, ALTEZZA, COLORE_BORDO, 0.35).setOrigin(0, 0).setDepth(29));
+  }
+
   /** Finestra al centro della mappa con fondo e titolo; restituisce il centro. */
   private finestra(titolo: string, altezza: number, larghezza = 600): { cx: number; cy: number } {
     const cx = LARGHEZZA_MAPPA / 2;
     const cy = ALTEZZA / 2;
+    this.velo();
     const fondo = cornice(this, cx, cy, larghezza, altezza).setDepth(30);
     const testo = this.add
-      .text(cx, cy - altezza / 2 + 16, titolo, { ...stile(24), fontStyle: 'bold' })
+      .text(cx, cy - altezza / 2 + 16, titolo, { ...stile(24) })
       .setOrigin(0.5, 0)
       .setDepth(31);
     this.segniScelta.push(fondo, testo);
@@ -1127,7 +1115,13 @@ export class ScenaPartita extends Phaser.Scene {
     if (!g || !c) return;
     const { cx, cy } = this.finestra(formatta(testi.creatura.titolo, { nome: nomeCreatura(id) }), 380);
     // Finché non c'è il disegno della creatura si usa l'icona della casella, ingrandita.
-    const immagine = this.add.image(cx, cy - 92, 'casella-creatura').setScale(4).setDepth(31);
+    // La creatura animata, se ha il suo foglio; se no il segno della casella.
+    const conFoglio = this.textures.exists(chiaveCreatura(id));
+    const immagine = this.add
+      .sprite(cx, cy - 92, conFoglio ? chiaveCreatura(id) : 'casella-creatura', 0)
+      .setScale(conFoglio ? 3 : 4)
+      .setDepth(31);
+    if (conFoglio && this.anims.exists(chiaveAnimCreatura(id, 'fermo'))) immagine.play(chiaveAnimCreatura(id, 'fermo'));
     this.segniScelta.push(immagine);
     this.tweens.add({ targets: immagine, y: immagine.y - 6, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     const bonus = bonusCreatura(stato, g);
@@ -1199,15 +1193,16 @@ export class ScenaPartita extends Phaser.Scene {
         .setStrokeStyle(2, COLORE_BORDO)
         .setDepth(31);
       this.segniScelta.push(carta);
-      this.testoFinestra(x, cy - 96, nomeReliquia(id), 15, 160).setFontStyle('bold');
+      this.testoFinestra(x, cy - 96, nomeReliquia(id), 15, 160);
       if (this.textures.exists(chiaveReliquia(id))) this.segniScelta.push(this.add.image(x, cy - 56, chiaveReliquia(id)).setScale(2).setDepth(32));
       if (def?.drago) {
         this.testoFinestra(x, cy - 36, formatta(testi.reliquia.delDrago, { drago: nomeDrago(def.drago) }), 12, 160)
           .setColor(coloreDrago(def.drago))
-          .setFontStyle('bold');
+          ;
       } else if (def?.rara) this.testoFinestra(x, cy - 36, testi.reliquia.rara, 12, 160);
       this.testoFinestra(x, cy - 18, def ? descriviReliquia(def.effetto) : '', 13, 160);
       const b = new Bottone(this, x, cy + 92, 150, testi.reliquia.prendi, () => this.prendiReliquia(id, undefined), {
+        nome: `prendi-${i}`,
         altezza: 32,
         dimensioneTesto: 15,
       });
@@ -1300,7 +1295,6 @@ export class ScenaPartita extends Phaser.Scene {
     const titolo = this.add
       .text(cx + 45, cy - 62, `${nomeDrago(id)} · ${testi.drago.sfidaPerTutti}`, {
         ...stile(18, coloreDrago(id)),
-        fontStyle: 'bold',
         stroke: PALETTE.contorno,
         strokeThickness: 3,
       })
@@ -1396,14 +1390,14 @@ export class ScenaPartita extends Phaser.Scene {
       this.tweens.killTweensOf(x);
       x.destroy();
     }
-    // A destra del riquadro "In corso", così non copre né quello né i bottoni in alto.
-    const cx = (340 + LARGHEZZA_MAPPA) / 2;
+    // Sotto la targa del turno, al centro.
+    const cx = LARGHEZZA / 2;
     const scritta = this.add
-      .text(cx, 26, testo, { ...stile(20, colore), fontStyle: 'bold', stroke: PALETTE.contorno, strokeThickness: 5, align: 'center' })
+      .text(cx, 80, testo, { ...stile(20, colore), stroke: PALETTE.contorno, strokeThickness: 5, align: 'center' })
       .setOrigin(0.5, 0)
       .setDepth(40);
     const fondo = this.add
-      .rectangle(cx, 20, scritta.width + 40, scritta.height + 14, COLORE_BORDO, 0.55)
+      .rectangle(cx, 74, scritta.width + 40, scritta.height + 14, COLORE_BORDO, 0.55)
       .setOrigin(0.5, 0)
       .setDepth(39);
     this.cartello = [fondo, scritta];
@@ -1778,6 +1772,21 @@ export class ScenaPartita extends Phaser.Scene {
     this.camMappa.setZoom(1).centerOn(MONDO_X + zone[1]!.x, zone[1]!.y);
   }
 
+  /** Solo in sviluppo: apre una finestra con dati di esempio, per guardarne la grafica. */
+  provaFinestra(tipo: string): void {
+    const c = this.regia.stato.contenuti;
+    this.togliScelte();
+    if (tipo === 'negozio') this.mostraNegozio(c.usabili.slice(0, 3).map((u) => u.id), [], true);
+    if (tipo === 'creatura') this.mostraCreatura(c.creature[0]!.id, true);
+    if (tipo === 'reliquie') this.mostraReliquie(c.reliquie.slice(0, 3).map((r) => r.id), true);
+    if (tipo === 'statistica') this.mostraSceltaStatistica(true);
+    if (tipo === 'battaglia') {
+      const g = this.regia.stato.giocatori[0]!;
+      const evento = { tipo: 'tiroCreatura', giocatore: g.id, creatura: c.creature[0]!.id, dado: 9, bonus: 1, totale: 10, soglia: 8, riuscito: true } as Extract<EventoGioco, { tipo: 'tiroCreatura' }>;
+      void this.battaglia(evento, [{ tipo: 'gloria', giocatore: g.id, variazione: 3 } as EventoGioco]);
+    }
+  }
+
   /** Il Reame si allarga: vista intera, cerchi che crescono dalle zone, poi la mappa cambia lì dentro. */
   private async animaZone(drago: string, zone: readonly ZonaReame[]): Promise<void> {
     const cam = this.camMappa;
@@ -1803,7 +1812,7 @@ export class ScenaPartita extends Phaser.Scene {
     const pedina = this.pedine[this.indiceGiocatore(idGiocatore)];
     if (!pedina) return;
     const scritta = this.add
-      .text(pedina.x, pedina.y - 34, testo, { ...stile(16, colore), fontStyle: 'bold', stroke: PALETTE.contorno, strokeThickness: 4 })
+      .text(pedina.x, pedina.y - 34, testo, { ...stile(16, colore), stroke: PALETTE.contorno, strokeThickness: 4 })
       .setOrigin(0.5)
       .setDepth(25);
     this.tweens.add({ targets: scritta, y: scritta.y - 36, alpha: 0, duration: 1200, onComplete: () => scritta.destroy() });

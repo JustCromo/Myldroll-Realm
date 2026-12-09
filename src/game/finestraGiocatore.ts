@@ -8,6 +8,7 @@ import { Bottone } from './bottone.ts';
 import { cornice } from './caricamento.ts';
 import { chiavePresagio, chiaveReliquia, chiaveTitolo } from './fogli.ts';
 import { COLORE_BORDO, COLORE_PANNELLO, COLORE_TESTO, COLORE_TESTO_SPENTO, coloreDrago, numero, PALETTE } from './colori.ts';
+import { stile, stileEtichetta } from './testo.ts';
 import {
   descriviPresagio,
   descriviReliquia,
@@ -40,11 +41,6 @@ const LARGHEZZA = 640;
 const ALTEZZA = 600;
 const LATO_POSTO = 70;
 
-const stile = (dimensione: number, colore = COLORE_TESTO): Phaser.Types.GameObjects.Text.TextStyle => ({
-  fontFamily: 'sans-serif',
-  fontSize: `${dimensione}px`,
-  color: colore,
-});
 
 /**
  * Scheda di un giocatore sopra la mappa, in due pagine:
@@ -82,7 +78,7 @@ export class FinestraGiocatore {
     const avatar = scena.add.sprite(cx - LARGHEZZA / 2 + 52, alto + 52, `avatar-${opzioni.avatar}`, 0).setScale(2).setDepth(PROFONDITA + 2);
     avatar.play(chiaveAnimazione(opzioni.avatar, 'fermo'));
     const nome = scena.add
-      .text(cx - LARGHEZZA / 2 + 96, alto + 30, g.nome, { ...stile(24), fontStyle: 'bold' })
+      .text(cx - LARGHEZZA / 2 + 96, alto + 30, g.nome, { ...stile(24) })
       .setDepth(PROFONDITA + 2);
     const posto = classifica(opzioni.stato).find((r) => r.giocatore.id === g.id)?.posto ?? 1;
     const riassunto = scena.add
@@ -97,7 +93,7 @@ export class FinestraGiocatore {
         stile(15, COLORE_TESTO_SPENTO),
       )
       .setDepth(PROFONDITA + 2);
-    const chiudi = new Bottone(scena, cx + LARGHEZZA / 2 - 26, alto + 26, 34, '×', () => this.chiudi(), { altezza: 34, dimensioneTesto: 22 });
+    const chiudi = new Bottone(scena, cx + LARGHEZZA / 2 - 26, alto + 26, 34, '×', () => this.chiudi(), { altezza: 34, dimensioneTesto: 22, nome: 'chiudi' });
     chiudi.contenitore.setDepth(PROFONDITA + 3);
     this.#bottoni.push(chiudi);
     this.#fissi.push(avatar, nome, riassunto);
@@ -171,7 +167,7 @@ export class FinestraGiocatore {
     const massimo = stato.contenuti.regole.statisticaMassima;
     for (const s of ['forza', 'fortuna', 'astuzia'] as const) {
       this.#icona(sinistra + 8, y + 9, `icona-${s}`);
-      this.#testo(sinistra + 20, y, testi.statistiche[s], 15).setFontStyle('bold');
+      this.#testo(sinistra + 20, y, testi.statistiche[s], 15);
       for (let k = 0; k < massimo; k++) {
         const pieno = k < g[s];
         this.#pagina.push(
@@ -213,7 +209,7 @@ export class FinestraGiocatore {
         }) + esito + santuario,
         14,
         coloreDrago(sf.drago),
-      ).setFontStyle('bold');
+      );
       y += 22;
     }
 
@@ -228,7 +224,7 @@ export class FinestraGiocatore {
             ? testi.info.nessuno
             : `${testa.giocatori.map((x) => x.nome).join(', ')} (${testa.valore})`;
         this.#icona(sinistra + 8, y + 9, chiaveTitolo(id));
-        this.#testo(sinistra + 20, y, `${nomeTitolo(id)}: ${descriviTitolo(id)}`, 14).setFontStyle('bold');
+        this.#testo(sinistra + 20, y, `${nomeTitolo(id)}: ${descriviTitolo(id)}`, 14);
         this.#testo(sinistra + 20, y + 18, formatta(testi.finestra.titoloStato, { mio, chi }), 13, COLORE_TESTO_SPENTO);
         y += 40;
       }
@@ -292,7 +288,7 @@ export class FinestraGiocatore {
         this.#pagina.push(
           this.#scena.add.circle(xx, yy - 6, 20, numero(colore)).setStrokeStyle(3, COLORE_BORDO).setDepth(PROFONDITA + 3),
           this.#scena.add
-            .text(xx, yy - 6, nomeReliquia(id).charAt(0).toUpperCase(), { ...stile(18, PALETTE.crema), fontStyle: 'bold', stroke: PALETTE.contorno, strokeThickness: 3 })
+            .text(xx, yy - 6, nomeReliquia(id).charAt(0).toUpperCase(), { ...stile(18, PALETTE.crema), stroke: PALETTE.contorno, strokeThickness: 3 })
             .setOrigin(0.5)
             .setDepth(PROFONDITA + 4),
         );
@@ -315,7 +311,7 @@ export class FinestraGiocatore {
     const id = (tipo === 'u' ? g.usabili : g.reliquie)[Number(posizione)];
     if (id === undefined) return;
     if (tipo === 'u') {
-      this.#testo(sinistra + 12, y + 8, nomeUsabile(id), 16).setFontStyle('bold');
+      this.#testo(sinistra + 12, y + 8, nomeUsabile(id), 16);
       this.#testo(sinistra + 12, y + 32, descrizioneUsabile(id), 14).setWordWrapWidth(LARGHEZZA - 220);
       if (this.#opzioni.puoUsare(id)) {
         const usa = new Bottone(this.#scena, cx + LARGHEZZA / 2 - 100, y + 50, 120, testi.finestra.usa, () => {
@@ -328,7 +324,7 @@ export class FinestraGiocatore {
       }
     } else {
       const def = stato.contenuti.reliquie.find((r) => r.id === id);
-      this.#testo(sinistra + 12, y + 8, nomeReliquia(id), 16).setFontStyle('bold');
+      this.#testo(sinistra + 12, y + 8, nomeReliquia(id), 16);
       const extra = def?.drago ? formatta(testi.finestra.delDrago, { drago: nomeDrago(def.drago) }) : def?.rara ? testi.reliquia.rara : '';
       this.#testo(sinistra + 12, y + 32, [def ? descriviReliquia(def.effetto) : '', extra].filter(Boolean).join('\n'), 14).setWordWrapWidth(
         LARGHEZZA - 72,
@@ -353,7 +349,7 @@ export class FinestraGiocatore {
   }
 
   #titoletto(x: number, y: number, testo: string): number {
-    this.#testo(x, y, testo, 13, COLORE_TESTO_SPENTO).setFontStyle('bold');
+    this.#testo(x, y, testo, 13, COLORE_TESTO_SPENTO);
     return y + 22;
   }
 

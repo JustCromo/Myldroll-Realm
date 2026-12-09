@@ -5,11 +5,13 @@ import { nomeTitolo } from './descrizioni.ts';
 import { formatta, testi } from '../i18n/testi.ts';
 import { chiaveAnimazione } from './avatar.ts';
 import { Bottone } from './bottone.ts';
-import { COLORE_TESTO, COLORE_TESTO_SPENTO, PALETTE } from './colori.ts';
+import { COLORE_TESTO, COLORE_TESTO_SPENTO, numero, PALETTE } from './colori.ts';
+import { cornice } from './caricamento.ts';
+import { stile, stileEtichetta } from './testo.ts';
 import { AVATAR } from './risorse.ts';
 import type { DatiScenaPartita } from './scenaPartita.ts';
 import { audio } from './suoni.ts';
-import { LARGHEZZA } from './scenaPartita.ts';
+import { ALTEZZA, LARGHEZZA } from './scenaPartita.ts';
 
 /** Schermata finale: vincitori, classifica per Gloria, seme della partita. Le texture le carica la scena Partita. */
 export class ScenaFine extends Phaser.Scene {
@@ -27,56 +29,74 @@ export class ScenaFine extends Phaser.Scene {
     const { stato, nuovaPartita } = this.dati;
     audio.suona('fanfara');
     const centro = LARGHEZZA / 2;
-    const stile = { fontFamily: 'sans-serif', color: COLORE_TESTO };
-
-    this.add.text(centro, 56, testi.fine.titolo, { ...stile, fontSize: '40px' }).setOrigin(0.5);
+    this.disegnaSfondo();
 
     const primi = vincitori(stato);
     const nomi = primi.map((g) => g.nome).join(', ');
     const modello = primi.length > 1 ? testi.fine.pareggio : testi.fine.vince;
-    this.add
-      .text(centro, 108, formatta(modello, { nomi }), { ...stile, fontSize: '26px', color: PALETTE.gole, fontStyle: 'bold' })
-      .setOrigin(0.5);
+    cornice(this, centro, 70, 560, 104, 'bottone_sopra');
+    this.add.text(centro, 24, formatta(modello, { nomi }), stile(30)).setOrigin(0.5, 0);
+    this.add.text(centro, 90, testi.fine.titolo.toUpperCase(), stileEtichetta(12, COLORE_TESTO_SPENTO)).setOrigin(0.5, 0);
 
+    // Una scheda per giocatore, in ordine di Gloria; chi vince è dorato.
+    const L = 760;
+    const sinistra = centro - L / 2;
     classifica(stato).forEach((riga, i) => {
-      const y = 186 + i * 98;
-      const avatar = riga.giocatore.avatar && AVATAR.avatars.includes(riga.giocatore.avatar) ? riga.giocatore.avatar : null;
+      const y = 140 + i * 94;
+      const g = riga.giocatore;
+      cornice(this, centro, y + 44, L, 88, riga.posto === 1 ? 'bottone_sopra' : 'cornice_pannello');
+      this.add.text(sinistra + 34, y + 44, `${riga.posto}°`, stile(26)).setOrigin(0.5);
+      this.add.rectangle(sinistra + 100, y + 44, 68, 68, numero(PALETTE.crema)).setStrokeStyle(3, numero(PALETTE.contorno));
+      const avatar = g.avatar && AVATAR.avatars.includes(g.avatar) ? g.avatar : null;
       if (avatar) {
-        const sprite = this.add.sprite(centro - 290, y + 12, `avatar-${avatar}`, 0).setScale(3);
+        const sprite = this.add.sprite(sinistra + 100, y + 44, `avatar-${avatar}`, 0).setScale(2);
         sprite.play(chiaveAnimazione(avatar, riga.posto === 1 ? 'felice' : 'fermo'));
         if (riga.posto === 1) sprite.anims.repeat = -1;
       }
-      const nome = formatta(testi.fine.riga, { posto: riga.posto, nome: riga.giocatore.nome });
-      const dati = [
-        formatta(testi.partita.gloria, { valore: riga.giocatore.gloria }),
-        formatta(testi.partita.monete, { valore: riga.giocatore.monete }),
-        formatta(testi.partita.caselle, { valore: riga.giocatore.casellePercorse }),
-      ].join('  ·  ');
-      this.add.text(centro - 220, y - 4, nome, { ...stile, fontSize: '26px' });
-      this.add.text(centro + 20, y, dati, { ...stile, fontSize: '18px', color: COLORE_TESTO_SPENTO });
+      this.add.text(sinistra + 150, y + 22, g.nome, stile(22)).setOrigin(0, 0.5);
+      if (g.tipo === 'bot') this.add.text(sinistra + 150, y + 46, testi.hud.bot, stileEtichetta(9, COLORE_TESTO_SPENTO));
+      // Gloria grande, poi Monete e caselle percorse.
+      const valori: [string, number, number][] = [
+        ['oggetto-gloria', g.gloria, 30],
+        ['icona-moneta', g.monete, 20],
+      ];
+      let x = sinistra + 400;
+      for (const [icona, valore, dimensione] of valori) {
+        if (this.textures.exists(icona)) this.add.image(x, y + 44, icona).setScale(2);
+        this.add.text(x + 22, y + 44, String(valore), stile(dimensione)).setOrigin(0, 0.5);
+        x += 130;
+      }
+      this.add
+        .text(sinistra + L - 24, y + 44, formatta(testi.partita.caselle, { valore: g.casellePercorse }), stile(14, COLORE_TESTO_SPENTO))
+        .setOrigin(1, 0.5);
     });
 
     // Titoli assegnati (la Gloria è già nel totale).
+    const yBasso = 140 + stato.giocatori.length * 94 + 4;
     if (stato.titoli.length > 0) {
       const righe = stato.titoli.map((id) => {
         const testa = inTestaPerTitolo(stato, id);
         return testa.giocatori.length === 0
           ? formatta(testi.fine.nessunTitolo, { titolo: nomeTitolo(id) })
-          : formatta(testi.fine.titoloRiga, { titolo: nomeTitolo(id), nomi: testa.giocatori.map((g) => g.nome).join(', '), valore: testa.valore });
+          : formatta(testi.fine.titoloRiga, { titolo: nomeTitolo(id), nomi: testa.giocatori.map((p) => p.nome).join(', '), valore: testa.valore });
       });
-      this.add
-        .text(centro, 572, `${testi.fine.titoli}: ${righe.join('   ·   ')}`, { ...stile, fontSize: '16px' })
-        .setOrigin(0.5);
+      cornice(this, centro, yBasso + 24, L, 48);
+      this.add.text(centro, yBasso + 24, `${testi.fine.titoli}: ${righe.join('   ·   ')}`, stile(14, COLORE_TESTO, { larghezza: L - 40, allinea: 'center' })).setOrigin(0.5);
     }
-
     this.add
-      .text(centro, 606, formatta(testi.fine.seme, { seme: stato.semeIniziale }), {
-        ...stile,
-        fontSize: '14px',
-        color: COLORE_TESTO_SPENTO,
-      })
+      .text(centro, 612, formatta(testi.fine.seme, { seme: stato.semeIniziale }), stile(13, PALETTE.crema, { bordo: PALETTE.contorno }))
       .setOrigin(0.5);
 
-    new Bottone(this, centro, 655, 280, testi.fine.nuova, () => nuovaPartita());
+    new Bottone(this, centro, 664, 280, testi.fine.nuova, () => nuovaPartita(), { principale: true });
+  }
+
+  /** La mappa appena giocata (texture lasciata dalla scena Partita), velata di scuro. */
+  private disegnaSfondo(): void {
+    this.cameras.main.setBackgroundColor(PALETTE.contorno);
+    if (this.textures.exists('mondo')) {
+      const sfondo = this.add.image(LARGHEZZA / 2, ALTEZZA / 2, 'mondo');
+      sfondo.setScale(Math.max(LARGHEZZA / sfondo.width, ALTEZZA / sfondo.height));
+    }
+    this.add.rectangle(0, 0, LARGHEZZA, ALTEZZA, numero(PALETTE.contorno), 0.5).setOrigin(0, 0);
   }
 }

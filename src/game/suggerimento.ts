@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { COLORE_TESTO } from './colori.ts';
+import { stile } from './testo.ts';
 import { cornice } from './caricamento.ts';
 
 const PROFONDITA = 200;
@@ -38,13 +39,7 @@ export class Suggerimento {
   mostra(testo: string, x: number, y: number): void {
     this.nascondi();
     this.#testo = this.#scena.add
-      .text(0, 0, testo, {
-        fontFamily: 'sans-serif',
-        fontSize: '13px',
-        color: COLORE_TESTO,
-        lineSpacing: 2,
-        wordWrap: { width: LARGHEZZA_MASSIMA - 2 * MARGINE },
-      })
+      .text(0, 0, testo, stile(13, COLORE_TESTO, { interlinea: 0, larghezza: LARGHEZZA_MASSIMA - 2 * MARGINE }))
       .setDepth(PROFONDITA + 1);
     this.#fondo = cornice(this.#scena, 0, 0, this.#testo.width + 2 * MARGINE, this.#testo.height + 2 * MARGINE).setDepth(PROFONDITA);
     this.#sposta(x, y);

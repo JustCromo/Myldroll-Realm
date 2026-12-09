@@ -26,7 +26,7 @@
     "nome": "Nome",
     "turni": "Turni a testa",
     "seme": "Seme (facoltativo)",
-    "semeAiuto": "Lascialo vuoto per una partita casuale. Con lo stesso seme la partita si ripete uguale.",
+    "semeAiuto": "Vuoto: partita casuale. Con lo stesso seme mappa e partita si ripetono uguali.",
     "inizia": "Avanti: scelta degli avatar",
     "errori": {
       "turniNonValidi": "I turni devono essere un numero intero da 1 a 200.",
@@ -39,7 +39,11 @@
       "lenta": "Lenta",
       "normale": "Normale",
       "veloce": "Veloce"
-    }
+    },
+    "invio": "o premi Invio",
+    "avatarDopo": "l'avatar si sceglie dopo",
+    "semeVuoto": "casuale",
+    "animazioni": "Animazioni"
   },
   "partita": {
     "turno": "Turno {turno} / {totale}",
@@ -647,13 +651,14 @@
     "pronti": "Tutti pronti",
     "preparazione": "Preparazione della mappa…",
     "indietro": "Indietro",
-    "aiuto": "Si sceglie a turno, nell'ordine dei posti. Un avatar già preso non si può scegliere."
+    "aiuto": "Un avatar già preso non si può scegliere.",
+    "etichetta": "A TURNO, NELL'ORDINE DEI POSTI"
   },
   "aiuto": {
     "valori": {
       "gloria": "Gloria: vince chi ne ha di più a fine partita.",
       "monete": "Monete: si spendono nei Negozi, sui Portali e per scappare dalle creature.",
-      "aggiusti": "Aggiusti: dopo il tiro puoi correggerlo di ±1 per ogni aggiusto. Si ricaricano passando dal Via.",
+      "aggiusti": "Aggiusti: dopo il tiro puoi correggerlo di 1 in più o in meno per ogni aggiusto. Si ricaricano passando dal Via.",
       "forza": "Forza: si somma al tiro contro le creature.",
       "fortuna": "Fortuna: si somma ai tiri sulle caselle Fortuna e Sfortuna.",
       "astuzia": "Astuzia: quanti aggiusti hai a ogni giro.",
@@ -686,5 +691,25 @@
     "zonaReame": "Zona del Reame: {testo}",
     "coperta": "Casella coperta dall'Ombra: scopri cosa è solo arrivandoci.",
     "chiudi": "Chiudi"
+  },
+  "hud": {
+    "turno": "TURNO {turno} DI {totale}",
+    "bot": "BOT",
+    "salta": "SALTA",
+    "tira": "TIRA · SPAZIO",
+    "oggetti": "OGGETTI",
+    "postoVuoto": "Posto vuoto: gli oggetti si comprano al negozio.",
+    "diario": "DIARIO",
+    "aiutoBot": "Aspetta: gioca il bot.",
+    "aiutoTiro": "Clicca il dado o premi Spazio.",
+    "aiutoTiroOggetti": "Tira il dado, o prima usa un oggetto.",
+    "aiutoBersaglio": "Clicca un giocatore sulla mappa o qui sopra.",
+    "aiutoBivio": "Clicca una lettera sulla mappa.",
+    "aiutoAggiusto": "Le caselle segnate mostrano dove arrivi.",
+    "aiutoPortale": "La casella segnata è l'arrivo.",
+    "centra": "Segui chi gioca",
+    "zoomMeno": "Allontana la mappa (anche con la rotella)",
+    "zoomPiu": "Avvicina la mappa (anche con la rotella)",
+    "suoni": "Suoni sì / no"
   }
 }

@@ -1,6 +1,6 @@
 /**
  * Prova "da utente" nel browser: avvia il server di sviluppo, apre il gioco in Chromium
- * senza finestra, compila il modulo, gioca una partita breve (1 umano + 3 bot) con
+ * senza finestra, compila la schermata iniziale, gioca una partita breve (1 umano + 3 bot) con
  * tastiera e clic (tiro, aggiusti, oggetti, negozio, bivi, eventi, portali), controlla la classifica e salva degli screenshot.
  * Fallisce se la pagina dà errori JavaScript.
  *
@@ -33,21 +33,39 @@ try {
   pagina.on('console', (m) => m.type() === 'error' && errore(`console: ${m.text()}`));
 
   await pagina.goto(indirizzo);
+  /** Bottoni visibili della scena attiva, con nome, testo e posizione (aggancio di sviluppo). */
+  const bottoni = (): Promise<{ nome: string; testo: string; x: number; y: number; attivo: boolean }[]> =>
+    pagina.evaluate(() => (window as any).__myldroll.bottoni());
+  /** Clicca il bottone col nome (o il testo) dato: deve esserci ed essere attivo. */
+  const clicca = async (nome: string) => {
+    const tutti = await bottoni();
+    const b = tutti.find((x) => x.nome === nome) ?? tutti.find((x) => x.testo === nome);
+    if (!b) throw new Error(`bottone "${nome}" non trovato tra: ${tutti.map((x) => x.nome).join(', ')}`);
+    if (!b.attivo) throw new Error(`bottone "${nome}" spento`);
+    await pagina.mouse.click(b.x, b.y);
+  };
+  await pagina.waitForFunction(() => (window as any).__myldroll?.scenaAttiva() === 'Inizio');
+  await pagina.waitForTimeout(300);
   await pagina.fill('input[name="nome-1"]', 'Ivan');
-  await pagina.selectOption('select[name="tipo-2"]', 'bot');
   await pagina.fill('input[name="turni"]', String(turni));
   await pagina.fill('input[name="seme"]', seme);
   // Animazioni veloci per la prova lunga (la velocità normale si guarda a parte).
-  await pagina.selectOption('select[name="velocita"]', process.env.VELOCITA ?? 'veloce');
-  await pagina.screenshot({ path: join(cartella, '1-modulo.png') });
+  const velocita = { lenta: 'Lenta', normale: 'Normale', veloce: 'Veloce' }[process.env.VELOCITA ?? 'veloce'] ?? 'Veloce';
+  await clicca(velocita);
+  // I bottoni Giocatore/Bot: il posto 2 diventa Giocatore e torna Bot (resta 1 umano + 3 bot).
+  const tipi = (await bottoni()).filter((b) => b.testo === 'Giocatore');
+  await pagina.mouse.click(tipi[1]!.x, tipi[1]!.y);
+  await pagina.mouse.click(tipi[1]!.x + 122, tipi[1]!.y);
 
-  // Prova anche un errore del modulo: turni non validi.
+  // Prova anche un errore: turni non validi, la schermata non va avanti.
   await pagina.fill('input[name="turni"]', '0');
-  await pagina.click('button[type="submit"]');
-  const testoErrore = await pagina.textContent('.errore');
-  if (!testoErrore?.includes('turni')) throw new Error(`errore del modulo non mostrato: "${testoErrore}"`);
+  await pagina.keyboard.press('Enter');
+  await pagina.waitForTimeout(300);
+  await pagina.screenshot({ path: join(cartella, '1-inizio-errore.png') });
+  if ((await pagina.evaluate(() => (window as any).__myldroll.scenaAttiva())) !== 'Inizio') throw new Error('turni non validi accettati');
   await pagina.fill('input[name="turni"]', String(turni));
-  await pagina.click('button[type="submit"]');
+  await pagina.screenshot({ path: join(cartella, '1-inizio.png') });
+  await clicca('Avanti: scelta degli avatar');
 
   // Scelta degli avatar a turno: tocca a Ivan (posto 1), poi ai tre bot.
   await pagina.waitForFunction(() => (window as any).__myldroll?.scenaAttiva() === 'SceltaAvatar');
@@ -81,16 +99,14 @@ try {
   let creatureUmano = 0;
   let reliquieUmano = 0;
   let draghiVisti = 0;
-  /** Centro del bottone i-esimo di una fila di n nel pannello (come in scenaPartita). */
-  const xFila = (i: number, n: number, larghezza: number) => 1090 + (i - (n - 1) / 2) * (larghezza + 6);
   const foto = new Set<string>();
   const scatta = async (nome: string) => {
     foto.add(nome);
     await pagina.screenshot({ path: join(cartella, `${foto.size + 2}-${nome}.png`) });
   };
   /** Clicca e controlla che lo stato sia cambiato (cioè che il bottone abbia funzionato). */
-  const cliccaEControlla = async (x: number, y: number, prima: unknown, nome: string) => {
-    await pagina.mouse.click(x, y);
+  const cliccaEControlla = async (nome: string, prima: unknown) => {
+    await clicca(nome);
     await pagina.waitForTimeout(100);
     const dopo = await pagina.evaluate(() => (window as any).__myldroll.stato());
     if (JSON.stringify(dopo) === JSON.stringify(prima)) throw new Error(`il clic su "${nome}" non ha avuto effetto`);
@@ -111,13 +127,13 @@ try {
         // A trasformazione finita, vista intera per vedere le zone del Reame, poi si torna allo zoom di prima.
         await pagina.waitForFunction(() => (window as any).__myldroll.stato()?.reame !== null, null, { timeout: 20000 });
         await pagina.waitForTimeout(6000);
-        await pagina.mouse.click(26, 24);
-        await pagina.mouse.click(26, 24);
+        await clicca('zoomMeno');
+        await clicca('zoomMeno');
         await pagina.waitForTimeout(500);
         await scatta('reame');
         const zone = await pagina.evaluate(() => (window as any).__myldroll.stato().reame.zone.length);
         if (zone < 1) throw new Error('il Reame non ha zone');
-        await pagina.mouse.click(64, 24);
+        await clicca('zoomPiu');
         await pagina.waitForTimeout(300);
       }
     }
@@ -135,25 +151,22 @@ try {
       await pagina.waitForTimeout(300);
       if (!foto.has('oggetti')) {
         await scatta('oggetti');
-        // Zaino dal bottone del pannello, primo oggetto selezionato.
-        await pagina.mouse.click(952, 345);
+        // Zaino dal bottone della barra, primo oggetto selezionato.
+        await clicca('zaino');
         await pagina.waitForTimeout(200);
-        await pagina.mouse.click(189, 251);
+        await pagina.mouse.click(379, 251);
         await pagina.waitForTimeout(200);
         await scatta('zaino');
-        await pagina.mouse.click(744, 86);
+        await clicca('chiudi');
         await pagina.waitForTimeout(200);
       }
-      await cliccaEControlla(xFila(oggetto, attivo.usabili.length, 116) + 10, 472, stato, `oggetto ${attivo.usabili[oggetto]}`);
+      await cliccaEControlla(`oggetto-${oggetto}`, stato);
       oggettiUmano++;
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'sceltaAggiusto') {
       await pagina.waitForTimeout(250);
       if (aggiustiUmano === 0) {
         await scatta('aggiusto');
-        // Bottone "+1": l'ultimo della fila (-1, 0, +1 oppure 0, +1 se il tiro è 1).
-        const n = (stato.fase.valore > 1 ? 3 : 2) + (stato.fase.ritiro ? 1 : 0);
-        const i = stato.fase.ritiro ? n - 2 : n - 1;
-        await cliccaEControlla(xFila(i, n, Math.floor(370 / n) - 6), 472, stato, '+1');
+        await cliccaEControlla('aggiusto+1', stato);
         aggiustiUmano++;
       } else {
         await pagina.keyboard.press('Enter');
@@ -163,7 +176,7 @@ try {
       await pagina.waitForTimeout(300);
       if (!foto.has('creatura')) await scatta('creatura');
       // Bottone "Combatti" nella finestra della creatura.
-      await cliccaEControlla(320, 500, stato, 'Combatti');
+      await cliccaEControlla('Combatti', stato);
       if (creatureUmano === 0) {
         await pagina.waitForTimeout(900);
         await scatta('battaglia');
@@ -175,11 +188,10 @@ try {
       await pagina.waitForTimeout(300);
       if (!foto.has('reliquia')) await scatta('reliquia');
       // "Prendi" sulla prima carta.
-      const carte = stato.fase.opzioni.length;
-      await cliccaEControlla(450 - ((carte - 1) / 2) * 190, 452, stato, 'Prendi reliquia');
+      await cliccaEControlla('prendi-0', stato);
       reliquieUmano++;
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'sceltaStatistica') {
-      await cliccaEControlla(450, 380, stato, 'Fortuna +1');
+      await cliccaEControlla('Fortuna +1', stato);
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'negozio') {
       await pagina.waitForTimeout(300);
       if (!foto.has('negozio')) await scatta('negozio');
@@ -188,21 +200,21 @@ try {
         (id: string) => !stato.fase.comprati.includes(id) && prezzi[id] <= attivo.monete && id !== 'fulmine',
       );
       if (i >= 0 && stato.fase.comprati.length === 0 && attivo.usabili.length < 3) {
-        await cliccaEControlla(450 + (i - (stato.fase.offerte.length - 1) / 2) * 190, 452, stato, 'Compra');
+        await cliccaEControlla(`compra-${i}`, stato);
         acquistiUmano++;
       } else {
-        await cliccaEControlla(450, 520, stato, 'Riparti');
+        await cliccaEControlla('esci', stato);
       }
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'attesaTiro') {
       if (tiriUmano === 0) {
-        // Scheda del giocatore: clic sulla sua riga, foto, pagina Zaino, foto, chiusura con la ×.
-        await pagina.mouse.click(1090, 90);
+        // Scheda del giocatore: clic sulla sua scheda a sinistra, foto, pagina Zaino, foto, chiusura con la ×.
+        await pagina.mouse.click(150, 50);
         await pagina.waitForTimeout(200);
         await pagina.screenshot({ path: join(cartella, '2c-scheda.png') });
-        await pagina.mouse.click(682, 158);
+        await clicca('Zaino');
         await pagina.waitForTimeout(200);
         await pagina.screenshot({ path: join(cartella, '2d-zaino-vuoto.png') });
-        await pagina.mouse.click(744, 86);
+        await clicca('chiudi');
         await pagina.waitForTimeout(150);
         if (!(await pagina.evaluate(() => (window as any).__myldroll.prontaPerUmano()))) throw new Error('la scheda non si chiude');
       }
@@ -216,19 +228,18 @@ try {
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'sceltaBivio') {
       await pagina.waitForTimeout(300);
       if (!foto.has('bivio')) await scatta('bivio');
-      // Bottone "Strada B" nel pannello (coordinate della scena 1280x720).
-      await cliccaEControlla(1150, 472, stato, 'Strada B');
+      await cliccaEControlla('Strada B', stato);
       biviUmano++;
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'sceltaEvento') {
       await pagina.waitForTimeout(300);
       if (!foto.has('evento')) await scatta('evento');
       // Bottone della scelta rischiosa nella finestra dell'evento.
-      await cliccaEControlla(450, 450, stato, 'scelta rischiosa');
+      await cliccaEControlla('rischiosa', stato);
       eventiUmano++;
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'sceltaPortale') {
       await pagina.waitForTimeout(300);
       if (!foto.has('portale')) await scatta('portale');
-      await cliccaEControlla(1005, 472, stato, 'usa il portale');
+      await cliccaEControlla('portaleUsa', stato);
       portaliUmano++;
     } else {
       await pagina.waitForTimeout(150);
@@ -244,9 +255,9 @@ try {
   if (finale.draghi.filter((d: any) => d.comparso).length !== 3) throw new Error('non sono comparsi tutti e 3 i draghi');
   if (tiriUmano < 1 || tiriUmano > turni) throw new Error(`numero di tiri dell'umano strano: ${tiriUmano}`);
 
-  // Nuova partita: torna al modulo.
-  await pagina.mouse.click(640, 655);
-  await pagina.waitForSelector('#impostazioni:not([hidden])');
+  // Nuova partita: torna alla schermata iniziale.
+  await clicca('Nuova partita');
+  await pagina.waitForFunction(() => (window as any).__myldroll?.scenaAttiva() === 'Inizio', null, { timeout: 10000 });
 
   if (errori.length > 0) throw new Error(`errori nella pagina:\n${errori.join('\n')}`);
   console.log(

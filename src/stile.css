@@ -1,19 +1,14 @@
-/* Palette "Pergamena calda": stessi colori di src/game/colori.ts. */
+/* Palette "Pergamena calda": stessi colori di src/game/colori.ts. Font pixel con licenza OFL (assets/font). */
+@font-face { font-family: "Jersey 10"; src: url("./assets/font/Jersey10-Regular.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "Silkscreen"; src: url("./assets/font/Silkscreen-Regular.ttf") format("truetype"); font-weight: 400; font-display: block; }
+@font-face { font-family: "Silkscreen"; src: url("./assets/font/Silkscreen-Bold.ttf") format("truetype"); font-weight: 700; font-display: block; }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: #F3E6C8; color: #4A3A2A; font-family: sans-serif; }
+html, body { margin: 0; height: 100%; background: #2E2419; color: #4A3A2A; font-family: "Jersey 10", sans-serif; overflow: hidden; }
 #gioco { width: 100vw; height: 100vh; }
-#gioco[hidden], #impostazioni[hidden] { display: none; }
-#impostazioni { display: flex; justify-content: center; padding: 16px; }
-.modulo { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 6px; }
-.modulo h1 { margin: 0; font-size: 30px; text-align: center; }
-.modulo h2 { margin: 0 0 2px; font-size: 18px; font-weight: normal; text-align: center; color: #8A6A42; }
-.posto { display: flex; align-items: center; gap: 12px; border: 2px solid #D2B07A; border-radius: 8px; padding: 2px 10px 6px; margin: 0; background: #FFF8E8; }
-.posto legend { padding: 0 4px; color: #8A6A42; font-size: 13px; }
-.campi-posto { display: grid; grid-template-columns: 110px 1fr; gap: 6px; flex: 1; }
-.modulo label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.modulo input, .modulo select { font: inherit; font-size: 15px; padding: 5px 7px; border-radius: 6px; border: 2px solid #8A6A42; background: #FFF8E8; color: inherit; min-width: 0; }
-.modulo label input { width: 160px; }
-.modulo small { color: #8A6A42; }
-.modulo button { font: inherit; font-size: 20px; padding: 8px; border-radius: 8px; border: 2px solid #4A3A2A; background: #D2B07A; color: inherit; cursor: pointer; }
-.modulo button:hover { background: #F3D27A; }
-.errore { color: #C8553D; min-height: 1.2em; margin: 0; }
+/* Campi di testo della schermata iniziale (elementi DOM di Phaser, sopra il canvas). */
+.campo {
+  font-family: "Jersey 10", sans-serif; font-size: 21px; color: #4A3A2A; background: #FFF8E8;
+  border: 3px solid #8A6A42; border-radius: 0; padding: 2px 10px; outline: none; image-rendering: pixelated;
+}
+.campo:focus { border-color: #E2B33C; }
+.campo::placeholder { color: #8A6A42; }

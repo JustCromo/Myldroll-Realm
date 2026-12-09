@@ -5,6 +5,7 @@ import { COLORE_BORDO, COLORE_TESTO, numero, PALETTE } from './colori.ts';
 import { cornice, giocaEffetto } from './caricamento.ts';
 import { audio } from './suoni.ts';
 import { chiaveAnimCreatura, chiaveCreatura, type AnimazioneCreatura, type Effetto } from './fogli.ts';
+import { stile, stileEtichetta } from './testo.ts';
 import type { Punto } from './layout.ts';
 
 /** Tempi della scena; li adatta la velocità scelta (tween e attesa li moltiplicano). */
@@ -48,11 +49,6 @@ const LARGHEZZA_ARENA = 160 * SCALA_ARENA;
 const ALTEZZA_ARENA = 100 * SCALA_ARENA;
 const ORIZZONTE = 62 * SCALA_ARENA;
 
-const stile = (dimensione: number, colore = COLORE_TESTO): Phaser.Types.GameObjects.Text.TextStyle => ({
-  fontFamily: 'sans-serif',
-  fontSize: `${dimensione}px`,
-  color: colore,
-});
 
 /**
  * Scontro con una creatura, sopra la mappa: il personaggio contro la creatura, il tiro,
@@ -77,7 +73,6 @@ export async function animaBattaglia(scena: Phaser.Scene, centro: Punto, dati: D
   const arena = [aggiungi(cornice(scena, cx, cy, LARGHEZZA_ARENA + 16, ALTEZZA_ARENA + 16)), aggiungi(fondale)];
   const conBordo = (dimensione: number, colore = COLORE_TESTO): Phaser.Types.GameObjects.Text.TextStyle => ({
     ...stile(dimensione, colore),
-    fontStyle: 'bold',
     stroke: PALETTE.crema,
     strokeThickness: 4,
   });
@@ -180,7 +175,6 @@ export async function animaBattaglia(scena: Phaser.Scene, centro: Punto, dati: D
     scena.add
       .text(cx, cy + 30, dati.riuscito ? testi.battaglia.vittoria : testi.battaglia.sconfitta, {
         ...stile(30, dati.riuscito ? PALETTE.gloriaChiaro : PALETTE.crema),
-        fontStyle: 'bold',
         stroke: PALETTE.contorno,
         strokeThickness: 6,
       })
@@ -229,7 +223,7 @@ function scritta(
 ): void {
   const t = aggiungi(
     scena.add
-      .text(x, y, testo, { ...stile(26, colore), fontStyle: 'bold', stroke: PALETTE.contorno, strokeThickness: 5 })
+      .text(x, y, testo, { ...stile(26, colore), stroke: PALETTE.contorno, strokeThickness: 5 })
       .setOrigin(0.5),
   );
   scena.tweens.add({ targets: t, y: y - 40, alpha: 0, delay: 250 * tempi.ritmo, duration: 700 * tempi.ritmo });
@@ -262,7 +256,7 @@ async function mostraBottino(
     parti.push(
       aggiungi(
         scena.add
-          .text(xTesto, y, voce.testo, { ...stile(14), fontStyle: 'bold', align: 'center', wordWrap: { width: larghezza - 44 } })
+          .text(xTesto, y, voce.testo, { ...stile(14), align: 'center', wordWrap: { width: larghezza - 44 } })
           .setOrigin(0.5),
       ),
     );

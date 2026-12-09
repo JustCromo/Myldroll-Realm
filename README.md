@@ -26,15 +26,16 @@ Per `prova:browser` serve una volta `npx playwright install chromium-headless-sh
 
 ## Come si gioca (per ora)
 
-1. Nel modulo scegli per ogni posto **Giocatore** o **Bot** e il nome, poi i turni, se vuoi il seme e la **velocità delle animazioni** (lenta, normale, veloce). Poi si scelgono gli **avatar a turno**, nell'ordine dei posti: un avatar già preso non si può scegliere; i bot scelgono da soli.
-2. Prima di tirare puoi usare **un oggetto** dai bottoni sotto il dado: un dado speciale si tira al posto del d12; Trappola, Scambio, Portale tascabile e Fulmine hanno effetto subito; lo Scudo si attiva da solo sulla prossima Sfortuna.
-3. La **mappa** si sposta da sola sulla pedina di turno. Puoi trascinarla col mouse, ingrandirla con la rotella o coi bottoni − e + in alto a sinistra; **Centra** torna sulla pedina di turno; **Suoni** li accende o spegne (si ricorda nel browser).
-4. Premi **Tira il dado** (o Spazio/Invio). Se hai **aggiusti di Astuzia** scegli se correggere il tiro di ±1 (o ±2): sulla mappa vedi dove arriveresti. Spazio/Invio parte senza aggiusti. Gli aggiusti si ricaricano passando dal Via.
+1. Nella schermata iniziale scegli per ogni posto **Giocatore** o **Bot** e il nome, poi i turni, se vuoi il seme e la velocità delle **animazioni** (lente, normali, veloci); Invio per andare avanti. Poi si scelgono gli **avatar a turno**, nell'ordine dei posti: un avatar già preso non si può scegliere; i bot scelgono da soli.
+2. Lo schermo è la mappa. A sinistra le **schede dei giocatori** (Gloria, Monete, statistiche, oggetti; chi gioca è dorata), in alto il **turno**, a destra il riquadro **In corso** (draghi con sfida e tacche di ognuno, Reame, Presagio, titoli, prossimo drago), in basso la **barra delle azioni** (chi gioca e cosa deve fare, il dado, gli oggetti, Zaino e Scheda) e a sinistra il **diario**. Passando col mouse su caselle, icone e bottoni compare cosa sono.
+   Prima di tirare puoi usare **un oggetto** cliccando il suo posto nella barra: un dado speciale si tira al posto del d12; Trappola, Scambio, Portale tascabile e Fulmine hanno effetto subito; lo Scudo si attiva da solo sulla prossima Sfortuna.
+3. La **mappa** si sposta da sola sulla pedina di turno. Puoi trascinarla col mouse, ingrandirla con la rotella o coi bottoni − e + in alto a destra; il bottone a mirino torna sulla pedina di turno, quello con l'altoparlante accende o spegne i suoni (si ricorda nel browser), **?** rivede come si gioca.
+4. Clicca il **dado** dorato (o Spazio/Invio). Se hai **aggiusti di Astuzia** scegli se correggere il tiro di ±1 (o ±2): sulla mappa vedi dove arriveresti. Spazio/Invio parte senza aggiusti. Gli aggiusti si ricaricano passando dal Via.
 5. Passando su un **Negozio** ti fermi (se hai Monete e posto per un oggetto): compri quello che vuoi tra 3 offerte e poi riparti con i passi rimasti.
-6. Ai bivi clicca sulla casella evidenziata o sul bottone **Strada A / B**.
+6. Ai bivi clicca sulla casella evidenziata o sul bottone **Strada A / B** sopra la barra.
 7. Sulle **Creature** vedi quanto serve (d12 + Forza e reliquie), la probabilità di vincere, il premio e la penalità: combatti o paga per scappare. Lo scontro si vede in una piccola arena (tiro, colpo, bottino). Battendole a volte trovi una **reliquia**: ne scegli 1 fra 3 (con 5 reliquie scegli quale lasciare).
 8. Ai turni 6, 14 e 22 arriva un **drago**: resta **3 turni** e poi vola via. La sua sfida parte per tutti: contano i tiri di movimento di quei 3 turni, con qualsiasi dado (anche quelli speciali, per strategia). Se riesci: +5 Gloria e +1 a una statistica. Se in quei 3 turni ti fermi anche su uno dei suoi **Santuari** accesi, prendi pure una sua reliquia (1 fra 2). Il terzo drago è il **Drago del Reame** e cambia la mappa per sempre (brace, maree, vento, frane, ghiaccio, bosco, oro o ombra).
-9. **Scheda** e **Zaino** (bottoni accanto al dado, o clic su un giocatore): statistiche spiegate, imprese, titoli in palio; nello zaino i posti di oggetti e reliquie con cosa fanno, e "Usa" quando tocca a te.
+9. **Scheda** e **Zaino** (bottoni a destra nella barra, o clic sulla scheda di un giocatore): statistiche spiegate, imprese, titoli in palio; nello zaino i posti di oggetti e reliquie con cosa fanno, e "Usa" quando tocca a te.
 10. A inizio partita vedi il **Presagio** (una regola speciale, es. Luna piena: creature più forti ma premi doppi) e i 2 **titoli** in palio: a fine partita danno +5 Gloria a chi ne ha di più (a pari merito, a tutti).
 11. **Rimonta**: chi è ultimo in Gloria prende 1 Moneta in più sulle Fortune e ha +1 sui tiri di Sfortuna. Mai Gloria, così perdere apposta non conviene.
 12. Sugli **Eventi** scegli tra la strada sicura e quella rischiosa (tiro di d12, a volte più una statistica).
@@ -58,9 +59,9 @@ src/
   mapgen/   generatore della mappa (mondo, sentieri, caselle, controlli, disegno senza DOM)
   data/     contenuti in JSON (mappa di prova per i test, regole, tabelle, eventi, usabili, negozi, creature, reliquie, draghi, presagi, titoli) e schemi di controllo
   i18n/     testi per l'interfaccia (it.json)
-  assets/   immagini pixel: avatar, creature e draghi (spritesheet + JSON), effetti (effetti.json), arene, reliquie, Presagi, titoli, caselle, usabili, icone e cornici, terreni e strutture della mappa
+  assets/   immagini pixel: avatar, creature e draghi (spritesheet + JSON), effetti (effetti.json), arene, reliquie, Presagi, titoli, caselle, usabili, icone e cornici, font pixel, terreni e strutture della mappa
   bots/     strategie dei bot
-  game/     modulo iniziale, scene Phaser (scelta degli avatar, partita, fine), caricamento della grafica, suoni, layout e regia
+  game/     scene Phaser (inizio, scelta degli avatar, partita, fine), interfaccia (hud, riquadro In corso, suggerimenti), caricamento della grafica, testi e font, suoni, layout e regia
 tests/      test del motore e dei dati
 tools/sim/  demo e, più avanti, simulatore per il bilanciamento
 tools/mappe/ generatore della mappa di prova
@@ -82,3 +83,5 @@ tools/pixel/ script Python che generano gli asset pixel (vedi il README della ca
 ## Licenza
 
 MIT, vedi [LICENSE](LICENSE).
+
+I font in `src/assets/font/` (Jersey 10 e Silkscreen) sono sotto SIL Open Font License 1.1: il testo della licenza è accanto ai file (`OFL-*.txt`).

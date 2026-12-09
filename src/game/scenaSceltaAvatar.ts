@@ -4,8 +4,11 @@ import { formatta, testi } from '../i18n/testi.ts';
 import { chiaveAnimazione, scegliAvatar, sceltaBot, turnoDiScelta } from './avatar.ts';
 import { Bottone } from './bottone.ts';
 import { caricaGrafica, cornice, preparaGrafica } from './caricamento.ts';
-import { COLORE_TESTO, COLORE_TESTO_SPENTO, PALETTE } from './colori.ts';
+import { COLORE_TESTO, COLORE_TESTO_SPENTO, numero, PALETTE } from './colori.ts';
+import { caricaImmaginiMondo } from './disegnoMappa.ts';
+import { disegnaSfondoMappa, disegnaTarga } from './scenaInizio.ts';
 import { AVATAR } from './risorse.ts';
+import { stile, stileEtichetta } from './testo.ts';
 import type { DatiScenaPartita } from './scenaPartita.ts';
 
 export interface DatiSceltaAvatar {
@@ -25,11 +28,6 @@ const CARTA = { larghezza: 230, altezza: 196, passoX: 250, passoY: 214 };
 /** Pausa prima della scelta di un bot, per vederla. */
 const ATTESA_BOT = 700;
 
-const stile = (dimensione: number, colore = COLORE_TESTO): Phaser.Types.GameObjects.Text.TextStyle => ({
-  fontFamily: 'sans-serif',
-  fontSize: `${dimensione}px`,
-  color: colore,
-});
 
 interface Carta {
   avatar: string;
@@ -47,7 +45,7 @@ export class ScenaSceltaAvatar extends Phaser.Scene {
   private scelti: (string | null)[] = [];
   private carte: Carta[] = [];
   private testoTurno!: Phaser.GameObjects.Text;
-  private posti: { sprite: Phaser.GameObjects.Sprite; nome: Phaser.GameObjects.Text }[] = [];
+  private posti: { sprite: Phaser.GameObjects.Sprite; nome: Phaser.GameObjects.Text; ritratto: Phaser.GameObjects.Rectangle }[] = [];
   private finito = false;
 
   constructor() {
@@ -63,6 +61,7 @@ export class ScenaSceltaAvatar extends Phaser.Scene {
   }
 
   preload(): void {
+    caricaImmaginiMondo(this);
     caricaGrafica(this, this.dati.contenuti);
   }
 
@@ -74,9 +73,8 @@ export class ScenaSceltaAvatar extends Phaser.Scene {
   create(): void {
     preparaGrafica(this, this.dati.contenuti);
     const cx = LARGHEZZA / 2;
-    this.add.text(cx, 28, testi.sceltaAvatar.titolo, { ...stile(30), fontStyle: 'bold' }).setOrigin(0.5, 0);
-    this.add.text(cx, 72, testi.sceltaAvatar.aiuto, stile(14, COLORE_TESTO_SPENTO)).setOrigin(0.5, 0);
-    this.testoTurno = this.add.text(cx, 100, '', { ...stile(20), fontStyle: 'bold' }).setOrigin(0.5, 0);
+    disegnaSfondoMappa(this);
+    disegnaTarga(this, testi.sceltaAvatar.titolo, testi.sceltaAvatar.etichetta);
 
     const primaX = cx - ((COLONNE - 1) / 2) * CARTA.passoX;
     AVATAR.avatars.forEach((avatar, i) => {
@@ -85,7 +83,7 @@ export class ScenaSceltaAvatar extends Phaser.Scene {
       const fondo = cornice(this, x, y, CARTA.larghezza, CARTA.altezza, 'bottone_normale');
       const sprite = this.add.sprite(x, y - 18, `avatar-${avatar}`, 0).setScale(4);
       sprite.play(chiaveAnimazione(avatar, 'fermo'));
-      this.add.text(x, y + 56, testi.avatar[avatar as keyof typeof testi.avatar] ?? avatar, { ...stile(16), fontStyle: 'bold' }).setOrigin(0.5);
+      this.add.text(x, y + 56, testi.avatar[avatar as keyof typeof testi.avatar] ?? avatar, { ...stile(16) }).setOrigin(0.5);
       const proprietario = this.add.text(x, y + 78, '', stile(13, COLORE_TESTO_SPENTO)).setOrigin(0.5);
       const carta: Carta = { avatar, fondo, sprite, proprietario };
       this.carte.push(carta);
@@ -99,20 +97,23 @@ export class ScenaSceltaAvatar extends Phaser.Scene {
       fondo.on('pointerup', () => this.sceltaUmano(avatar));
     });
 
-    // In basso, i quattro posti con l'avatar scelto.
-    const passoPosti = 220;
-    const primoPosto = cx - ((this.dati.giocatori.length - 1) / 2) * passoPosti;
+    // In basso: di chi è il turno e i quattro posti con l'avatar scelto.
+    cornice(this, cx, 642, 1100, 112);
+    this.testoTurno = this.add.text(118, 618, '', stile(20, COLORE_TESTO, { larghezza: 300 })).setOrigin(0, 0);
+    this.add.text(118, 662, testi.sceltaAvatar.aiuto, stile(11, COLORE_TESTO_SPENTO, { larghezza: 330 }));
+    const passoPosti = 190;
     this.dati.giocatori.forEach((g, i) => {
-      const x = primoPosto + i * passoPosti;
-      const sprite = this.add.sprite(x - 50, 640, `avatar-${AVATAR.avatars[0]}`, 0).setScale(2).setVisible(false);
-      const etichetta = g.tipo === 'bot' ? `${g.nome} (${testi.partita.segnaBot})` : g.nome;
-      const nome = this.add.text(x - 22, 640, etichetta, stile(15)).setOrigin(0, 0.5);
-      this.posti.push({ sprite, nome });
+      const x = 480 + i * passoPosti;
+      const ritratto = this.add.rectangle(x + 30, 642, 60, 60, numero(PALETTE.pergamena)).setStrokeStyle(3, numero(PALETTE.terra));
+      const sprite = this.add.sprite(x + 30, 642, `avatar-${AVATAR.avatars[0]}`, 0).setScale(2).setVisible(false);
+      const nome = this.add.text(x + 68, 628, g.nome, stile(15)).setOrigin(0, 0);
+      if (g.tipo === 'bot') this.add.text(x + 68, 650, testi.hud.bot, stileEtichetta(9, COLORE_TESTO_SPENTO));
+      this.posti.push({ sprite, nome, ritratto });
     });
 
-    new Bottone(this, 90, ALTEZZA - 36, 140, testi.sceltaAvatar.indietro, () => {
+    new Bottone(this, 80, 36, 130, testi.sceltaAvatar.indietro, () => {
       if (!this.finito) this.dati.indietro();
-    }, { altezza: 36, dimensioneTesto: 15 });
+    }, { altezza: 40, dimensioneTesto: 15 });
 
     this.prossimo();
   }
@@ -163,7 +164,7 @@ export class ScenaSceltaAvatar extends Phaser.Scene {
       return;
     }
     const g = this.dati.giocatori[turno]!;
-    this.posti.forEach((p, i) => p.nome.setColor(i === turno ? PALETTE.sfortuna : COLORE_TESTO).setFontStyle(i === turno ? 'bold' : ''));
+    this.posti.forEach((p, i) => p.ritratto.setFillStyle(numero(i === turno ? PALETTE.gloriaChiaro : PALETTE.pergamena)).setStrokeStyle(3, numero(i === turno ? PALETTE.contorno : PALETTE.terra)));
     if (g.tipo === 'bot') {
       this.testoTurno.setText(formatta(testi.sceltaAvatar.bot, { nome: g.nome }));
       this.time.delayedCall(ATTESA_BOT, () => {
