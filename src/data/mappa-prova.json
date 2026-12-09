@@ -54,7 +54,7 @@
     },
     {
       "id": "c5",
-      "tipo": "normale",
+      "tipo": "negozio",
       "area": "bosco",
       "successivi": [
         "c6"
@@ -64,7 +64,7 @@
     },
     {
       "id": "c6",
-      "tipo": "creatura",
+      "tipo": "normale",
       "area": "paludi",
       "successivi": [
         "c7"
@@ -74,7 +74,7 @@
     },
     {
       "id": "c7",
-      "tipo": "negozio",
+      "tipo": "evento",
       "area": "paludi",
       "successivi": [
         "c8"
@@ -95,7 +95,7 @@
     },
     {
       "id": "c9",
-      "tipo": "fortuna",
+      "tipo": "sfortuna",
       "area": "paludi",
       "successivi": [
         "c10"
@@ -105,7 +105,7 @@
     },
     {
       "id": "c10",
-      "tipo": "normale",
+      "tipo": "evento",
       "area": "paludi",
       "successivi": [
         "c11"
@@ -115,17 +115,21 @@
     },
     {
       "id": "c11",
-      "tipo": "evento",
+      "tipo": "portale",
       "area": "paludi",
       "successivi": [
         "c12"
       ],
       "x": 232,
-      "y": 658
+      "y": 658,
+      "portale": {
+        "destinazione": "c16",
+        "prezzo": 2
+      }
     },
     {
       "id": "c12",
-      "tipo": "sfortuna",
+      "tipo": "creatura",
       "area": "gole",
       "successivi": [
         "c13"
@@ -145,17 +149,18 @@
     },
     {
       "id": "c14",
-      "tipo": "creatura",
+      "tipo": "leva",
       "area": "gole",
       "successivi": [
         "c15"
       ],
       "x": 109,
-      "y": 508
+      "y": 508,
+      "leva": "ponteCascate"
     },
     {
       "id": "c15",
-      "tipo": "negozio",
+      "tipo": "fortuna",
       "area": "gole",
       "successivi": [
         "c16"
@@ -165,7 +170,7 @@
     },
     {
       "id": "c16",
-      "tipo": "normale",
+      "tipo": "evento",
       "area": "gole",
       "successivi": [
         "c17"
@@ -175,7 +180,7 @@
     },
     {
       "id": "c17",
-      "tipo": "fortuna",
+      "tipo": "sfortuna",
       "area": "gole",
       "successivi": [
         "c18"
@@ -195,13 +200,17 @@
     },
     {
       "id": "c19",
-      "tipo": "evento",
+      "tipo": "portale",
       "area": "cascate",
       "successivi": [
         "c20"
       ],
       "x": 232,
-      "y": 242
+      "y": 242,
+      "portale": {
+        "destinazione": "c26",
+        "prezzo": 0
+      }
     },
     {
       "id": "c20",
@@ -215,7 +224,7 @@
     },
     {
       "id": "c21",
-      "tipo": "normale",
+      "tipo": "evento",
       "area": "cascate",
       "successivi": [
         "c22"
@@ -225,7 +234,7 @@
     },
     {
       "id": "c22",
-      "tipo": "creatura",
+      "tipo": "fortuna",
       "area": "cascate",
       "successivi": [
         "c23"
@@ -235,7 +244,7 @@
     },
     {
       "id": "c23",
-      "tipo": "negozio",
+      "tipo": "sfortuna",
       "area": "cascate",
       "successivi": [
         "c24"
@@ -255,7 +264,7 @@
     },
     {
       "id": "c25",
-      "tipo": "leva",
+      "tipo": "evento",
       "area": "rovine",
       "successivi": [
         "c26"
@@ -265,7 +274,7 @@
     },
     {
       "id": "c26",
-      "tipo": "normale",
+      "tipo": "creatura",
       "area": "rovine",
       "successivi": [
         "c27"
@@ -275,7 +284,7 @@
     },
     {
       "id": "c27",
-      "tipo": "evento",
+      "tipo": "sfortuna",
       "area": "rovine",
       "successivi": [
         "c28"
@@ -285,7 +294,7 @@
     },
     {
       "id": "c28",
-      "tipo": "sfortuna",
+      "tipo": "fortuna",
       "area": "rovine",
       "successivi": [
         "c29"
@@ -295,7 +304,7 @@
     },
     {
       "id": "c29",
-      "tipo": "normale",
+      "tipo": "evento",
       "area": "rovine",
       "successivi": [
         "via"
@@ -310,8 +319,8 @@
       "successivi": [
         "r2"
       ],
-      "x": 335,
-      "y": 645
+      "x": 442,
+      "y": 625
     },
     {
       "id": "r2",
@@ -320,8 +329,8 @@
       "successivi": [
         "r3"
       ],
-      "x": 237,
-      "y": 586
+      "x": 388,
+      "y": 558
     },
     {
       "id": "r3",
@@ -330,8 +339,25 @@
       "successivi": [
         "c13"
       ],
-      "x": 173,
-      "y": 563
+      "x": 281,
+      "y": 543
+    },
+    {
+      "id": "k1",
+      "tipo": "fortuna",
+      "area": "cascate",
+      "successivi": [
+        "c22"
+      ],
+      "x": 399,
+      "y": 328
+    }
+  ],
+  "scorciatoie": [
+    {
+      "id": "ponteCascate",
+      "da": "c18",
+      "verso": "k1"
     }
   ]
 }

@@ -2,18 +2,19 @@
  * Demo da terminale: fa giocare una partita completa ai bot e stampa il riassunto.
  * Uso: npm run demo -- [seme] [turni]
  */
-import { readFileSync } from 'node:fs';
-import { caricaMappa } from '../../src/data/schemi.ts';
+import { contenutiDelGioco, mappaDiProva } from '../../src/data/contenuti.ts';
 import { applicaAzione, nuovaPartita } from '../../src/engine/partita.ts';
 import { azioneBotSemplice } from '../../src/bots/semplice.ts';
 
 const seme = Number(process.argv[2] ?? 42);
 const turni = Number(process.argv[3] ?? 30);
-const mappa = caricaMappa(JSON.parse(readFileSync(new URL('../../src/data/mappa-prova.json', import.meta.url), 'utf8')));
+const mappa = mappaDiProva();
+const contenuti = contenutiDelGioco();
 
 let stato = nuovaPartita(
   {
     mappa,
+    contenuti,
     turniTotali: turni,
     giocatori: [
       { nome: 'Anna', tipo: 'bot' },
@@ -24,9 +25,9 @@ let stato = nuovaPartita(
   seme,
 );
 
-const percorse = new Map<string, number>();
 const tiri: number[] = [];
 let bivi = 0;
+const conteggi = new Map<string, number>();
 let azioni = 0;
 while (stato.fase.tipo !== 'finita') {
   const azione = azioneBotSemplice(stato);
@@ -35,8 +36,8 @@ while (stato.fase.tipo !== 'finita') {
   if (!esito.ok) throw new Error(`azione rifiutata: ${esito.errore}`);
   for (const e of esito.eventi) {
     if (e.tipo === 'dadoTirato') tiri.push(e.valore);
-    if (e.tipo === 'passo') percorse.set(e.giocatore, (percorse.get(e.giocatore) ?? 0) + 1);
     if (e.tipo === 'bivioRaggiunto') bivi++;
+    conteggi.set(e.tipo, (conteggi.get(e.tipo) ?? 0) + 1);
   }
   stato = esito.stato;
   azioni++;
@@ -46,5 +47,10 @@ const media = tiri.reduce((a, b) => a + b, 0) / tiri.length;
 console.log(`Seme ${seme}, ${turni} turni, ${azioni} azioni, ${bivi} bivi incontrati`);
 console.log(`Tiri d12: ${tiri.length}, media ${media.toFixed(2)} (attesa 6,50)`);
 for (const g of stato.giocatori) {
-  console.log(`  ${g.nome.padEnd(6)} caselle percorse: ${percorse.get(g.id) ?? 0}, ora su "${g.posizione}"`);
+  console.log(
+    `  ${g.nome.padEnd(6)} Gloria ${g.gloria}, Monete ${g.monete}, usabili [${g.usabili.join(', ')}], ` +
+      `caselle percorse ${g.casellePercorse}`,
+  );
 }
+const interessanti = ['passaggioVia', 'tiroTabella', 'eventoScelto', 'scorciatoiaAperta', 'teletrasporto', 'turnoSaltato', 'usabileOttenuto', 'usabileScartato'];
+console.log('Eventi:', interessanti.map((t) => `${t} ${conteggi.get(t) ?? 0}`).join(', '));

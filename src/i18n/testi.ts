@@ -1,4 +1,4 @@
-import it from './it.json';
+import it from './it.json' with { type: 'json' };
 import type { CodiceErrore } from '../engine/tipi.ts';
 
 /** Testi per l'interfaccia. Per ora solo italiano. */

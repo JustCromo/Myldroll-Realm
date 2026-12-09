@@ -3,7 +3,7 @@ import { caricaMappa } from '../src/data/schemi.ts';
 import { applicaAzione, ErroreConfig, giocatoreAttivo, nuovaPartita } from '../src/engine/partita.ts';
 import type { EventoGioco, RisultatoAzione, StatoPartita } from '../src/engine/tipi.ts';
 import { azioneBotSemplice } from '../src/bots/semplice.ts';
-import { fileMappaMini, mappaProva, partitaDiProva } from './aiuto.ts';
+import { contenutiProva, fileMappaMini, mappaProva, partitaDiProva } from './aiuto.ts';
 
 function ok(r: RisultatoAzione): { stato: StatoPartita; eventi: EventoGioco[] } {
   if (!r.ok) throw new Error(`azione rifiutata: ${r.errore}`);
@@ -13,7 +13,7 @@ function ok(r: RisultatoAzione): { stato: StatoPartita; eventi: EventoGioco[] } 
 /** Partita sulla mappa mini con il primo giocatore già fermo sul bivio. */
 function suBivio(seme = 5): StatoPartita {
   const stato = nuovaPartita(
-    { mappa: caricaMappa(fileMappaMini()), giocatori: [{ nome: 'A', tipo: 'umano' }, { nome: 'B', tipo: 'umano' }] },
+    { mappa: caricaMappa(fileMappaMini()), contenuti: contenutiProva(), giocatori: [{ nome: 'A', tipo: 'umano' }, { nome: 'B', tipo: 'umano' }] },
     seme,
   );
   stato.giocatori[0]!.posizione = 'b';
@@ -42,7 +42,7 @@ describe('nuovaPartita', () => {
   });
 
   it('usa 30 turni se non indicato', () => {
-    const s = nuovaPartita({ mappa: mappaProva(), giocatori: [{ nome: 'A', tipo: 'umano' }, { nome: 'B', tipo: 'bot' }] }, 1);
+    const s = nuovaPartita({ mappa: mappaProva(), contenuti: contenutiProva(), giocatori: [{ nome: 'A', tipo: 'umano' }, { nome: 'B', tipo: 'bot' }] }, 1);
     expect(s.turniTotali).toBe(30);
   });
 
@@ -52,23 +52,24 @@ describe('nuovaPartita', () => {
   });
 
   const mappa = mappaProva();
+  const contenuti = contenutiProva();
   const due = [{ nome: 'A', tipo: 'umano' as const }, { nome: 'B', tipo: 'umano' as const }];
   it.each<[string, () => unknown]>([
-    ['un solo giocatore', () => nuovaPartita({ mappa, giocatori: [due[0]!] }, 1)],
-    ['cinque giocatori', () => nuovaPartita({ mappa, giocatori: [...due, ...due, due[0]!] }, 1)],
-    ['nome vuoto', () => nuovaPartita({ mappa, giocatori: [{ nome: '   ', tipo: 'umano' }, due[1]!] }, 1)],
-    ['nome troppo lungo', () => nuovaPartita({ mappa, giocatori: [{ nome: 'x'.repeat(21), tipo: 'umano' }, due[1]!] }, 1)],
-    ['tipo sconosciuto', () => nuovaPartita({ mappa, giocatori: [{ nome: 'A', tipo: 'admin' as 'bot' }, due[1]!] }, 1)],
-    ['zero turni', () => nuovaPartita({ mappa, giocatori: due, turniTotali: 0 }, 1)],
-    ['turni non interi', () => nuovaPartita({ mappa, giocatori: due, turniTotali: 2.5 }, 1)],
-    ['seme non intero', () => nuovaPartita({ mappa, giocatori: due }, 0.5)],
-    ['seme NaN', () => nuovaPartita({ mappa, giocatori: due }, Number.NaN)],
+    ['un solo giocatore', () => nuovaPartita({ mappa, contenuti, giocatori: [due[0]!] }, 1)],
+    ['cinque giocatori', () => nuovaPartita({ mappa, contenuti, giocatori: [...due, ...due, due[0]!] }, 1)],
+    ['nome vuoto', () => nuovaPartita({ mappa, contenuti, giocatori: [{ nome: '   ', tipo: 'umano' }, due[1]!] }, 1)],
+    ['nome troppo lungo', () => nuovaPartita({ mappa, contenuti, giocatori: [{ nome: 'x'.repeat(21), tipo: 'umano' }, due[1]!] }, 1)],
+    ['tipo sconosciuto', () => nuovaPartita({ mappa, contenuti, giocatori: [{ nome: 'A', tipo: 'admin' as 'bot' }, due[1]!] }, 1)],
+    ['zero turni', () => nuovaPartita({ mappa, contenuti, giocatori: due, turniTotali: 0 }, 1)],
+    ['turni non interi', () => nuovaPartita({ mappa, contenuti, giocatori: due, turniTotali: 2.5 }, 1)],
+    ['seme non intero', () => nuovaPartita({ mappa, contenuti, giocatori: due }, 0.5)],
+    ['seme NaN', () => nuovaPartita({ mappa, contenuti, giocatori: due }, Number.NaN)],
   ])('rifiuta la configurazione: %s', (_nome, crea) => {
     expect(crea).toThrow(ErroreConfig);
   });
 
   it('il nome viene ripulito dagli spazi', () => {
-    const s = nuovaPartita({ mappa, giocatori: [{ nome: '  Ivan ', tipo: 'umano' }, due[1]!] }, 1);
+    const s = nuovaPartita({ mappa, contenuti, giocatori: [{ nome: '  Ivan ', tipo: 'umano' }, due[1]!] }, 1);
     expect(s.giocatori[0]!.nome).toBe('Ivan');
   });
 });
@@ -138,21 +139,22 @@ describe('bivi', () => {
     const s = suBivio();
     const r1 = ok(applicaAzione(s, { tipo: 'tira', giocatore: 'g1' }));
     const valore = (r1.eventi[0] as { valore: number }).valore;
-    expect(r1.stato.fase).toEqual({ tipo: 'sceltaBivio', passiRimanenti: valore, opzioni: ['c1', 'c2'] });
+    expect(r1.stato.fase).toEqual({ tipo: 'sceltaBivio', passiRimanenti: valore, opzioni: ['c1', 'c2'], motivo: 'tiro' });
     expect(r1.eventi.at(-1)).toEqual({ tipo: 'bivioRaggiunto', giocatore: 'g1', casella: 'b', opzioni: ['c1', 'c2'] });
     expect(giocatoreAttivo(r1.stato)?.id).toBe('g1');
 
     const r2 = ok(applicaAzione(r1.stato, { tipo: 'scegliBivio', giocatore: 'g1', verso: 'c2' }));
-    const passi = r2.eventi.filter((e) => e.tipo === 'passo');
+    // Solo i passi del tiro: quelli prima del primo "fermato" o del nuovo bivio.
+    const finePasso = r2.eventi.findIndex((e) => e.tipo === 'fermato' || e.tipo === 'bivioRaggiunto');
+    const passi = r2.eventi.slice(0, finePasso).filter((e) => e.tipo === 'passo');
     expect(passi[0]).toEqual({ tipo: 'passo', giocatore: 'g1', da: 'b', a: 'c2' });
     // Percorso: b → c2 → d → via → a → b → (di nuovo bivio se avanzano passi)
     const atteso = ['c2', 'd', 'via', 'a', 'b'];
     expect(passi.map((p) => (p as { a: string }).a)).toEqual(atteso.slice(0, Math.min(valore, 5)));
     if (valore > 5) {
-      expect(r2.stato.fase).toMatchObject({ tipo: 'sceltaBivio', passiRimanenti: valore - 5 });
+      expect(r2.stato.fase).toMatchObject({ tipo: 'sceltaBivio', passiRimanenti: valore - 5, motivo: 'tiro' });
     } else {
-      expect(r2.stato.giocatori[0]!.posizione).toBe(atteso[valore - 1]);
-      expect(giocatoreAttivo(r2.stato)?.id).toBe('g2');
+      expect(r2.eventi[finePasso]).toEqual({ tipo: 'fermato', giocatore: 'g1', casella: atteso[valore - 1] });
     }
   });
 
@@ -229,31 +231,47 @@ describe('fine partita', () => {
     expect(applicaAzione(stato, { tipo: 'tira', giocatore: 'g1' })).toEqual({ ok: false, errore: 'partitaFinita' });
   });
 
-  it('ogni giocatore tira esattamente una volta per turno', () => {
+  it('ogni giocatore tira o salta esattamente una volta per turno', () => {
     let stato = partitaDiProva(77, 6, 4);
     const tiriPer = new Map<string, number>();
+    const saltati = new Map<string, number>();
     const turniVisti: number[] = [];
     let finita = false;
     while (stato.fase.tipo !== 'finita') {
       const r = ok(applicaAzione(stato, azioneBotSemplice(stato)));
       for (const e of r.eventi) {
         if (e.tipo === 'dadoTirato') tiriPer.set(e.giocatore, (tiriPer.get(e.giocatore) ?? 0) + 1);
+        if (e.tipo === 'turnoSaltato') saltati.set(e.giocatore, (saltati.get(e.giocatore) ?? 0) + 1);
         if (e.tipo === 'nuovoTurno') turniVisti.push(e.turno);
         if (e.tipo === 'partitaFinita') finita = true;
       }
       stato = r.stato;
     }
-    expect([...tiriPer.values()]).toEqual([6, 6, 6, 6]);
+    // Ogni turno o si tira o si salta (per una Sfortuna o un evento).
+    for (const g of stato.giocatori) expect((tiriPer.get(g.id) ?? 0) + (saltati.get(g.id) ?? 0)).toBe(6);
     expect(turniVisti).toEqual([2, 3, 4, 5, 6]);
     expect(finita).toBe(true);
   });
 
-  it('partite da 30 turni con 4 bot finiscono sempre (100 semi)', () => {
+  it('partite da 30 turni con 4 bot: finiscono sempre e i valori restano sensati (100 semi)', () => {
     for (let seme = 0; seme < 100; seme++) {
-      const { stato } = giocaTutta(partitaDiProva(seme, 30, 4));
-      expect(stato.fase.tipo).toBe('finita');
+      let stato = partitaDiProva(seme, 30, 4);
+      let azioni = 0;
+      while (stato.fase.tipo !== 'finita') {
+        stato = ok(applicaAzione(stato, azioneBotSemplice(stato))).stato;
+        for (const g of stato.giocatori) {
+          expect(g.monete).toBeGreaterThanOrEqual(0);
+          expect(g.gloria).toBeGreaterThanOrEqual(0);
+          expect(g.usabili.length).toBeLessThanOrEqual(stato.contenuti.regole.maxUsabili);
+          expect(g.turniDaSaltare).toBeGreaterThanOrEqual(0);
+          expect(Object.hasOwn(stato.mappa.caselle, g.posizione)).toBe(true);
+          expect(g.storia.length).toBeLessThanOrEqual(30);
+        }
+        if (++azioni > 10_000) throw new Error('partita infinita');
+      }
+      expect(stato.turno).toBe(30);
     }
-  });
+  }, 60_000);
 });
 
 describe('contatori del giocatore', () => {

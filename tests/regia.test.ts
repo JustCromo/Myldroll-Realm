@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { caricaMappa } from '../src/data/schemi.ts';
 import { nuovaPartita } from '../src/engine/partita.ts';
 import { Regia } from '../src/game/regia.ts';
-import { fileMappaMini, mappaProva } from './aiuto.ts';
+import { contenutiProva, fileMappaMini, mappaProva } from './aiuto.ts';
 
 function regiaMista() {
   return new Regia(
     nuovaPartita(
       {
         mappa: mappaProva(),
+        contenuti: contenutiProva(),
         turniTotali: 3,
         giocatori: [
           { nome: 'Umano', tipo: 'umano' },
@@ -33,10 +34,13 @@ describe('Regia', () => {
     const r = regiaMista();
     let passi = 0;
     while (!r.finita) {
+      const fase = r.stato.fase;
       const azione = r.toccaAlBot
         ? r.azioneBot()
         : (r.azioneTira() ??
-          (r.stato.fase.tipo === 'sceltaBivio' ? r.azioneBivio(r.stato.fase.opzioni[0]!) : null));
+          (fase.tipo === 'sceltaBivio' ? r.azioneBivio(fase.opzioni[0]!) : null) ??
+          r.azioneEvento('rischiosa') ??
+          r.azionePortale(false));
       expect(azione).not.toBeNull();
       expect(r.esegui(azione).ok).toBe(true);
       if (++passi > 1000) throw new Error('non finisce');
@@ -49,7 +53,14 @@ describe('Regia', () => {
   it('non offre azioni da umano quando tocca al bot', () => {
     const r = regiaMista();
     r.esegui(r.azioneTira());
-    while (r.stato.fase.tipo === 'sceltaBivio') r.esegui(r.azioneBivio(r.stato.fase.opzioni[0]!));
+    for (let i = 0; i < 10 && !r.toccaAlBot; i++) {
+      const fase = r.stato.fase;
+      r.esegui(
+        (fase.tipo === 'sceltaBivio' ? r.azioneBivio(fase.opzioni[0]!) : null) ??
+          r.azioneEvento('sicura') ??
+          r.azionePortale(false),
+      );
+    }
     expect(r.toccaAlBot).toBe(true);
     expect(r.azioneTira()).toBeNull();
     expect(r.azioneBivio('c9')).toBeNull();
@@ -64,7 +75,7 @@ describe('Regia', () => {
 
   it('al bivio offre la scelta all\'umano', () => {
     const stato = nuovaPartita(
-      { mappa: caricaMappa(fileMappaMini()), giocatori: [{ nome: 'A', tipo: 'umano' }, { nome: 'B', tipo: 'bot' }] },
+      { mappa: caricaMappa(fileMappaMini()), contenuti: contenutiProva(), giocatori: [{ nome: 'A', tipo: 'umano' }, { nome: 'B', tipo: 'bot' }] },
       3,
     );
     stato.giocatori[0]!.posizione = 'b';

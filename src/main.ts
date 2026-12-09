@@ -1,13 +1,13 @@
 import * as Phaser from 'phaser';
-import datiMappa from './data/mappa-prova.json';
-import { caricaMappa } from './data/schemi.ts';
+import { contenutiDelGioco, mappaDiProva } from './data/contenuti.ts';
 import { nuovaPartita } from './engine/partita.ts';
 import { COLORE_SFONDO } from './game/colori.ts';
 import { creaModulo } from './game/modulo.ts';
 import { ALTEZZA, LARGHEZZA, ScenaPartita, type DatiScenaPartita } from './game/scenaPartita.ts';
 import { ScenaFine } from './game/scenaFine.ts';
 
-const mappa = caricaMappa(datiMappa);
+const mappa = mappaDiProva();
+const contenuti = contenutiDelGioco();
 const contenitoreModulo = document.querySelector<HTMLElement>('#impostazioni')!;
 const contenitoreGioco = document.querySelector<HTMLElement>('#gioco')!;
 let gioco: Phaser.Game | null = null;
@@ -21,7 +21,7 @@ function mostraModulo(): void {
 
 const modulo = creaModulo((impostazioni) => {
   const stato = nuovaPartita(
-    { mappa, giocatori: impostazioni.giocatori, turniTotali: impostazioni.turniTotali },
+    { mappa, contenuti, giocatori: impostazioni.giocatori, turniTotali: impostazioni.turniTotali },
     impostazioni.seme,
   );
   contenitoreModulo.hidden = true;
@@ -49,6 +49,7 @@ if (import.meta.env.DEV) {
     __myldroll: {
       scenaAttiva: () => gioco?.scene.getScenes(true)[0]?.scene.key ?? null,
       stato: () => (gioco?.scene.getScene('Partita') as ScenaPartita | null)?.copiaStato ?? null,
+      prontaPerUmano: () => (gioco?.scene.getScene('Partita') as ScenaPartita | null)?.prontaPerUmano ?? false,
     },
   });
 }

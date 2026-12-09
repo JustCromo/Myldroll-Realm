@@ -1,0 +1,18 @@
+{
+  "fortuna": [
+    { "da": 1, "a": 3, "effetti": [{ "tipo": "monete", "valore": 2 }] },
+    { "da": 4, "a": 6, "effetti": [{ "tipo": "monete", "valore": 4 }] },
+    { "da": 7, "a": 8, "effetti": [{ "tipo": "avanza", "passi": 3 }] },
+    { "da": 9, "a": 10, "effetti": [{ "tipo": "usabile", "rarita": "comune" }] },
+    { "da": 11, "a": 11, "effetti": [{ "tipo": "monete", "valore": 6 }] },
+    { "da": 12, "a": 12, "effetti": [{ "tipo": "usabile", "rarita": "raro" }] }
+  ],
+  "sfortuna": [
+    { "da": 1, "a": 2, "effetti": [{ "tipo": "saltaTurno" }] },
+    { "da": 3, "a": 4, "effetti": [{ "tipo": "indietreggia", "passi": 5 }] },
+    { "da": 5, "a": 6, "effetti": [{ "tipo": "monete", "valore": -4 }] },
+    { "da": 7, "a": 8, "effetti": [{ "tipo": "monete", "valore": -2 }] },
+    { "da": 9, "a": 10, "effetti": [{ "tipo": "indietreggia", "passi": 2 }] },
+    { "da": 11, "a": 12, "effetti": [{ "tipo": "nulla" }] }
+  ]
+}

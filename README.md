@@ -2,7 +2,7 @@
 
 Gioco da tavolo digitale in stile party game, costruito sul gioco dell'oca con dinamiche roguelike: percorso ad anello in 5 aree, d12, draghi, reliquie, eventi. Si gioca in 2-4 sullo stesso schermo; vince chi ha più Gloria dopo 30 turni.
 
-> Stato: **tappa 2 di 10**: partita giocabile nel browser con grafica di prova (caselle colorate, pedine semplici), 1-4 giocatori umani a turno sullo stesso schermo, gli altri posti ai bot, classifica finale. Gloria, Monete e gli effetti delle caselle arrivano dalla tappa 3. I colori sono provvisori.
+> Stato: **tappa 3 di 10**: partita giocabile nel browser, 1-4 giocatori umani a turno sullo stesso schermo e bot negli altri posti. Funzionano Via (Gloria e Monete), caselle Fortuna e Sfortuna, Eventi con due scelte, Leve con scorciatoie e Portali. Negozio, creature e draghi arrivano nelle prossime tappe.
 
 ## Requisiti
 
@@ -27,7 +27,9 @@ Per `prova:browser` serve una volta `npx playwright install chromium-headless-sh
 1. Nel modulo scegli per ogni posto **Giocatore** o **Bot**, i nomi, i turni e, se vuoi, il seme.
 2. Al tuo turno premi **Tira il dado** (o Spazio/Invio).
 3. Ai bivi clicca sulla casella evidenziata o sul bottone **Strada A / B**.
-4. A fine partita vedi la classifica e il seme, per rigiocare la stessa partita.
+4. Sugli **Eventi** scegli tra la strada sicura e quella rischiosa (tiro di d12, a volte più una statistica).
+5. Sui **Portali** decidi se pagare e usarli; sulle **Leve** apri una scorciatoia per tutti.
+6. A fine partita vedi la classifica e il seme, per rigiocare la stessa partita.
 
 ## Tecnologie
 
@@ -43,19 +45,22 @@ Per `prova:browser` serve una volta `npx playwright install chromium-headless-sh
 ```
 src/
   engine/   regole pure, senza grafica: stato, azioni, dadi, generatore con seme
-  data/     contenuti in JSON (per ora la mappa di prova) e schemi di controllo
+  data/     contenuti in JSON (mappa di prova, regole, tabelle, eventi, usabili) e schemi di controllo
   i18n/     testi per l'interfaccia (it.json)
   bots/     strategie dei bot
   game/     modulo iniziale, scene Phaser (partita, fine), layout e regia
 tests/      test del motore e dei dati
 tools/sim/  demo e, più avanti, simulatore per il bilanciamento
+tools/mappe/ generatore della mappa di prova
 ```
 
 ## Come funziona il motore
 
 - `nuovaPartita(config, seme)` crea lo stato iniziale.
 - `applicaAzione(stato, azione)` restituisce `{ ok: true, stato, eventi }` oppure `{ ok: false, errore }`. Lo stato ricevuto non viene mai modificato.
-- Azioni disponibili: `tira` (d12) e `scegliBivio`.
+- Azioni disponibili: `tira`, `scegliBivio`, `scegliEvento`, `scegliPortale`.
+- I numeri da bilanciare (bonus del Via, Monete della Leva, massimo usabili…) stanno in `src/data/regole.json`; tabelle Fortuna/Sfortuna, eventi e usabili nei rispettivi JSON. Si controllano tutti al caricamento con `caricaContenuti`.
+- Le caselle raggiunte con un movimento "di effetto" (avanti/indietro, portale) non si attivano: niente reazioni a catena.
 - `classifica(stato)` ordina per Gloria; a pari merito si condivide il posto.
 - Tutto il caso passa da un generatore con seme salvato nello stato: con lo stesso seme la partita si ripete identica.
 - Le mappe si caricano con `caricaMappa(json)`, che controlla formato, collegamenti, bivi e che ogni casella sia raggiungibile e riporti al Via.

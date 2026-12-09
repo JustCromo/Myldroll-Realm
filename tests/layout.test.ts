@@ -7,7 +7,7 @@ describe('adattaMappa', () => {
   it('tutte le caselle stanno dentro il riquadro meno il margine', () => {
     const riquadro = { x: 0, y: 0, larghezza: 900, altezza: 720 };
     const pos = adattaMappa(mappaProva(), riquadro, 40);
-    expect(pos.size).toBe(33);
+    expect(pos.size).toBe(34);
     for (const p of pos.values()) {
       expect(p.x).toBeGreaterThanOrEqual(40 - 1e-9);
       expect(p.x).toBeLessThanOrEqual(860 + 1e-9);

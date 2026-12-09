@@ -14,7 +14,10 @@ describe('caricaMappa', () => {
   it('carica la mappa di prova', () => {
     const m = caricaMappa(fileMappaProva());
     expect(m.partenza).toBe('via');
-    expect(Object.keys(m.caselle)).toHaveLength(33);
+    expect(Object.keys(m.caselle)).toHaveLength(34);
+    expect(m.scorciatoie).toEqual([{ id: 'ponteCascate', da: 'c18', verso: 'k1' }]);
+    expect(trovaCasella(m, 'c11')?.portale).toEqual({ destinazione: 'c16', prezzo: 2 });
+    expect(trovaCasella(m, 'c14')?.leva).toBe('ponteCascate');
     expect(trovaCasella(m, 'c8')?.tipo).toBe('bivio');
   });
 

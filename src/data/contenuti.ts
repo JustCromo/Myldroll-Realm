@@ -1,0 +1,16 @@
+import regole from './regole.json' with { type: 'json' };
+import tabelle from './tabelle.json' with { type: 'json' };
+import eventi from './eventi.json' with { type: 'json' };
+import usabili from './usabili.json' with { type: 'json' };
+import mappaProva from './mappa-prova.json' with { type: 'json' };
+import { caricaContenuti, caricaMappa } from './schemi.ts';
+import type { Contenuti, Mappa } from '../engine/tipi.ts';
+
+/** Contenuti del gioco letti dai file JSON e controllati. */
+export function contenutiDelGioco(): Contenuti {
+  return caricaContenuti({ regole, tabelle, eventi, usabili });
+}
+
+export function mappaDiProva(): Mappa {
+  return caricaMappa(mappaProva);
+}

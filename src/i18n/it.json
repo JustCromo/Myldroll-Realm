@@ -5,7 +5,8 @@
     "partitaFinita": "La partita è finita.",
     "fuoriTurno": "Non è il tuo turno.",
     "faseSbagliata": "Ora non puoi farlo.",
-    "sceltaNonValida": "Scegli una delle strade disponibili."
+    "sceltaNonValida": "Scegli una delle strade disponibili.",
+    "moneteInsufficienti": "Non hai abbastanza Monete."
   },
   "impostazioni": {
     "titolo": "Nuova partita",
@@ -37,7 +38,14 @@
     "gloria": "Gloria {valore}",
     "caselle": "Caselle {valore}",
     "segnaBot": "bot",
-    "legenda": "Caselle"
+    "legenda": "Caselle",
+    "monete": "Monete {valore}",
+    "usabiliConteggio": "Usabili {n}/{max}",
+    "saltaTurnoSegno": "salta il prossimo turno",
+    "registro": "Ultime azioni",
+    "sceltaEvento": "{nome}, scegli cosa fare",
+    "sceltaPortale": "{nome}, vuoi usare il portale?",
+    "botSceglie": "{nome} sta scegliendo…"
   },
   "caselle": {
     "normale": "Normale",
@@ -60,5 +68,142 @@
     "seme": "Seme della partita: {seme}",
     "nuova": "Nuova partita"
   },
-  "inCaricamento": "Caricamento…"
+  "inCaricamento": "Caricamento…",
+  "registro": {
+    "dado": "{nome} tira {valore}",
+    "passaggioVia": "{nome} passa dal Via: +{gloria} Gloria, +{monete} Monete",
+    "viaSenzaBonus": "{nome} ripassa dal Via senza bonus (era tornato indietro)",
+    "tiroFortuna": "Fortuna: {dado} + {bonus} = {totale}",
+    "tiroSfortuna": "Sfortuna: {dado} + {bonus} = {totale}",
+    "monetePiu": "{nome} prende {n} Monete",
+    "moneteMeno": "{nome} perde {n} Monete",
+    "moneteNessuna": "{nome} non ha Monete da perdere",
+    "gloriaPiu": "{nome} prende {n} Gloria",
+    "gloriaMeno": "{nome} perde {n} Gloria",
+    "usabileOttenuto": "{nome} ottiene: {usabile}",
+    "usabileScartato": "{nome} ha già {max} usabili: {usabile} non si può tenere",
+    "saltaProssimoTurno": "{nome} salterà il prossimo turno",
+    "turnoSaltato": "{nome} salta il turno",
+    "nessunEffetto": "Nessun effetto",
+    "scorciatoiaAperta": "{nome} apre una scorciatoia per tutti",
+    "portaleRaggiunto": "{nome} è su un portale",
+    "teletrasporto": "{nome} usa il portale",
+    "eventoPescato": "Evento: {titolo}",
+    "sceltaSicura": "{nome} sceglie la strada sicura",
+    "sceltaRischiosa": "{nome} rischia",
+    "tiroEventoRiuscito": "Tiro: {dado} + {bonus} = {totale} su {soglia}: riuscito",
+    "tiroEventoFallito": "Tiro: {dado} + {bonus} = {totale} su {soglia}: non riuscito",
+    "nuovoTurno": "Turno {turno}"
+  },
+  "evento": {
+    "sicura": "Sicura",
+    "rischiosa": "Rischiosa",
+    "prova": "d12 + {statistica}, serve {soglia}",
+    "provaSemplice": "d12, serve {soglia}",
+    "seRiesci": "Se riesci: {effetti}",
+    "seFallisci": "Se fallisci: {effetti}"
+  },
+  "portale": {
+    "usa": "Usa il portale ({prezzo} Monete)",
+    "usaGratis": "Usa il portale",
+    "resta": "Resta qui"
+  },
+  "effetti": {
+    "monetePiu": "+{n} Monete",
+    "moneteMeno": "-{n} Monete",
+    "gloriaPiu": "+{n} Gloria",
+    "gloriaMeno": "-{n} Gloria",
+    "avanza": "avanti di {n}",
+    "indietreggia": "indietro di {n}",
+    "saltaTurno": "salti un turno",
+    "usabile": "un usabile {rarita}",
+    "nulla": "nessun effetto",
+    "separatore": ", "
+  },
+  "rarita": {
+    "comune": "comune",
+    "nonComune": "non comune",
+    "raro": "raro",
+    "leggendario": "leggendario"
+  },
+  "statistiche": {
+    "forza": "Forza",
+    "fortuna": "Fortuna",
+    "astuzia": "Astuzia"
+  },
+  "usabili": {
+    "d4": "d4",
+    "d6": "d6",
+    "dadoDoppio": "Dado doppio (2d6)",
+    "scudo": "Scudo",
+    "d8": "d8",
+    "trappola": "Trappola",
+    "fulmine": "Fulmine",
+    "d20": "d20",
+    "scambio": "Scambio",
+    "portaleTascabile": "Portale tascabile",
+    "d100": "d100"
+  },
+  "eventi": {
+    "radura": {
+      "titolo": "Una radura",
+      "testo": "In mezzo alla radura c'è un cerchio di funghi luminosi.",
+      "sicura": "Raccogli qualche moneta caduta lì vicino.",
+      "rischiosa": "Entri nel cerchio di funghi."
+    },
+    "viandante": {
+      "titolo": "Un viandante",
+      "testo": "Un viandante fatica a portare un carico pesante.",
+      "sicura": "Lo saluti e prosegui.",
+      "rischiosa": "Lo aiuti a portare il carico."
+    },
+    "ponte": {
+      "titolo": "Un ponte traballante",
+      "testo": "Il ponte sulla palude scricchiola a ogni passo.",
+      "sicura": "Torni indietro e cerchi un'altra strada.",
+      "rischiosa": "Lo attraversi di corsa."
+    },
+    "nebbia": {
+      "titolo": "Nebbia fitta",
+      "testo": "La nebbia nasconde il sentiero.",
+      "sicura": "Torni un passo indietro e aspetti.",
+      "rischiosa": "Provi a orientarti e vai avanti."
+    },
+    "frana": {
+      "titolo": "Sassi che cadono",
+      "testo": "Dalla parete del canyon cadono dei sassi.",
+      "sicura": "Torni indietro al riparo.",
+      "rischiosa": "Passi sotto la parete senza fermarti."
+    },
+    "cristalli": {
+      "titolo": "Una vena di cristalli",
+      "testo": "Nella roccia brilla una vena di cristalli.",
+      "sicura": "Prendi i frammenti già staccati.",
+      "rischiosa": "Provi a staccare i cristalli più grandi."
+    },
+    "corrente": {
+      "titolo": "Una barca sulla corrente",
+      "testo": "Una piccola barca è legata alla riva.",
+      "sicura": "La lasci dov'è.",
+      "rischiosa": "Sali e ti lasci portare dalla corrente."
+    },
+    "fonte": {
+      "titolo": "Una fonte limpida",
+      "testo": "Sul fondo della fonte brilla qualcosa.",
+      "sicura": "Bevi e riposi un momento.",
+      "rischiosa": "Ti immergi per prendere quello che brilla."
+    },
+    "meccanismo": {
+      "titolo": "Un vecchio meccanismo",
+      "testo": "Tra le rovine un meccanismo è ancora in funzione.",
+      "sicura": "Non lo tocchi.",
+      "rischiosa": "Provi a capire come funziona."
+    },
+    "forziere": {
+      "titolo": "Un forziere",
+      "testo": "Un forziere mezzo sepolto tra le macerie.",
+      "sicura": "Prendi le monete sparse intorno.",
+      "rischiosa": "Provi ad aprirlo."
+    }
+  }
 }

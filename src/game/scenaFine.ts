@@ -38,11 +38,12 @@ export class ScenaFine extends Phaser.Scene {
       const nome = formatta(testi.fine.riga, { posto: riga.posto, nome: riga.giocatore.nome });
       const dati = [
         formatta(testi.partita.gloria, { valore: riga.giocatore.gloria }),
+        formatta(testi.partita.monete, { valore: riga.giocatore.monete }),
         formatta(testi.partita.caselle, { valore: riga.giocatore.casellePercorse }),
       ].join('  ·  ');
       this.add.circle(centro - 250, y + 16, 12, coloreGiocatore(indice)).setStrokeStyle(2, 0x000000);
       this.add.text(centro - 225, y, nome, { ...stile, fontSize: '24px' });
-      this.add.text(centro + 60, y + 4, dati, { ...stile, fontSize: '18px', color: COLORE_TESTO_SPENTO });
+      this.add.text(centro + 10, y + 4, dati, { ...stile, fontSize: '18px', color: COLORE_TESTO_SPENTO });
     });
 
     this.add

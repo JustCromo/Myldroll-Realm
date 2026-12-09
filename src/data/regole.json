@@ -1,0 +1,8 @@
+{
+  "dadoBase": 12,
+  "statisticaIniziale": 1,
+  "statisticaMassima": 5,
+  "maxUsabili": 3,
+  "via": { "gloria": 3, "monete": 5 },
+  "leva": { "monete": 3 }
+}
