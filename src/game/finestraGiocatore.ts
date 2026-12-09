@@ -198,18 +198,20 @@ export class FinestraGiocatore {
     ];
     imprese.forEach((riga, i) => this.#testo(sinistra + (i % 2) * 300, y + Math.floor(i / 2) * 20, riga, 14));
     y += Math.ceil(imprese.length / 2) * 20;
-    if (g.sfida) {
+    for (const sf of g.sfide) {
+      const esito = sf.esito === 'riuscita' ? testi.finestra.sfidaRiuscita : sf.esito === 'fallita' ? testi.finestra.sfidaFallita : '';
+      const santuario = sf.santuario ? ` · ${testi.finestra.sfidaSantuario}` : '';
       this.#testo(
         sinistra,
         y + 2,
         formatta(testi.finestra.sfidaInCorso, {
-          drago: nomeDrago(g.sfida.drago),
-          fatti: g.sfida.tiri.length,
-          totale: stato.contenuti.regole.draghi.tiriSfida,
-          tiri: g.sfida.tiri.length > 0 ? g.sfida.tiri.join(', ') : '–',
-        }),
+          drago: nomeDrago(sf.drago),
+          fatti: sf.tiri.length,
+          totale: stato.contenuti.regole.draghi.turniPermanenza,
+          tiri: sf.tiri.length > 0 ? sf.tiri.join(', ') : '–',
+        }) + esito + santuario,
         14,
-        coloreDrago(g.sfida.drago),
+        coloreDrago(sf.drago),
       ).setFontStyle('bold');
       y += 22;
     }

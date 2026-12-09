@@ -55,11 +55,17 @@ export function descriviReliquia(e: EffettoReliquia): string {
 export function descriviSfida(s: SfidaDrago, tiri: number): string {
   const t = testi.sfide;
   const condizione = (c: CondizioneTiro) =>
-    'parita' in c ? t[c.parita] : c.da === c.a ? String(c.da) : formatta(t.intervallo, { da: c.da, a: c.a });
+    'parita' in c
+      ? t[c.parita]
+      : c.da === c.a
+        ? String(c.da)
+        : c.a >= 100
+          ? formatta(t.oPiu, { da: c.da })
+          : formatta(t.intervallo, { da: c.da, a: c.a });
   let testo: string;
   switch (s.tipo) {
     case 'somma':
-      testo = s.max >= 12 * tiri ? formatta(t.sommaAlmeno, { min: s.min }) : formatta(t.sommaTra, { min: s.min, max: s.max });
+      testo = s.max >= 100 * tiri ? formatta(t.sommaAlmeno, { min: s.min }) : formatta(t.sommaTra, { min: s.min, max: s.max });
       break;
     case 'coppia':
       testo = formatta(t.coppia, { primo: condizione(s.primo), secondo: condizione(s.secondo) });
@@ -67,8 +73,11 @@ export function descriviSfida(s: SfidaDrago, tiri: number): string {
     case 'vicini':
       testo = formatta(t.vicini, { differenza: s.differenza });
       break;
-    case 'almenoUno':
-      testo = formatta(t.almenoUno, { condizione: condizione(s) });
+    case 'almeno':
+      testo =
+        s.volte === 1
+          ? formatta(t.almeno, { condizione: condizione(s) })
+          : formatta(t.almenoVolte, { volte: s.volte, condizione: condizione(s) });
       break;
   }
   return formatta(t.prefisso, { tiri, testo });
@@ -76,6 +85,11 @@ export function descriviSfida(s: SfidaDrago, tiri: number): string {
 
 export function nomeDrago(id: string): string {
   return testi.draghi[id as keyof typeof testi.draghi]?.nome ?? id;
+}
+
+/** Nome senza "Drago del/della/di/dell'/d'": "Drago dell'Ombra" → "Ombra". */
+export function nomeDragoBreve(id: string): string {
+  return nomeDrago(id).replace(/^Drago (del |della |di |dell'|d')?/, '');
 }
 
 export function descriviReame(id: string): string {

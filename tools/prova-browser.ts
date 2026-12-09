@@ -61,7 +61,6 @@ try {
   let oggettiUmano = 0;
   let creatureUmano = 0;
   let reliquieUmano = 0;
-  let sfideUmano = 0;
   let draghiVisti = 0;
   /** Centro del bottone i-esimo di una fila di n nel pannello (come in scenaPartita). */
   const xFila = (i: number, n: number, larghezza: number) => 1090 + (i - (n - 1) / 2) * (larghezza + 6);
@@ -87,6 +86,8 @@ try {
       draghiVisti = draghi;
       await pagina.waitForTimeout(500);
       await scatta(`drago-${draghi}`);
+      await pagina.waitForTimeout(1800);
+      await scatta(`drago-${draghi}-sfida`);
       if (draghi === 3) {
         await pagina.waitForTimeout(2500);
         await scatta('reame');
@@ -146,16 +147,9 @@ try {
       await pagina.waitForTimeout(300);
       if (!foto.has('reliquia')) await scatta('reliquia');
       // "Prendi" sulla prima carta.
-      await cliccaEControlla(450 - 190, 452, stato, 'Prendi reliquia');
+      const carte = stato.fase.opzioni.length;
+      await cliccaEControlla(450 - ((carte - 1) / 2) * 190, 452, stato, 'Prendi reliquia');
       reliquieUmano++;
-    } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'sceltaSantuario') {
-      await pagina.waitForTimeout(300);
-      if (!foto.has('santuario')) await scatta('santuario');
-      // "Accetta la sfida" del primo drago: la finestra è centrata, la prima riga in alto.
-      const altezza = 130 + stato.fase.draghi.length * 112 + 40;
-      const alto = 360 - altezza / 2;
-      await cliccaEControlla(450 + 190, alto + 100 + 46, stato, 'Accetta la sfida');
-      sfideUmano++;
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'sceltaStatistica') {
       await cliccaEControlla(450, 380, stato, 'Fortuna +1');
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'negozio') {
@@ -229,7 +223,7 @@ try {
   if (errori.length > 0) throw new Error(`errori nella pagina:\n${errori.join('\n')}`);
   console.log(
     `OK: partita giocata nel browser (${tiriUmano} tiri dell'umano, bivi ${biviUmano}, eventi ${eventiUmano}, ` +
-      `portali ${portaliUmano}, aggiusti ${aggiustiUmano}, acquisti ${acquistiUmano}, oggetti usati ${oggettiUmano}, creature ${creatureUmano}, reliquie ${reliquieUmano}, sfide ${sfideUmano} col clic). Gloria finale: ${finale.giocatori.map((g: any) => g.gloria).join(', ')}.`,
+      `portali ${portaliUmano}, aggiusti ${aggiustiUmano}, acquisti ${acquistiUmano}, oggetti usati ${oggettiUmano}, creature ${creatureUmano}, reliquie ${reliquieUmano}, sfide riuscite ${finale.giocatori.filter((g: any) => g.tipo === 'umano').map((g: any) => g.sfideCompletate.length).join('+')}). Gloria finale: ${finale.giocatori.map((g: any) => g.gloria).join(', ')}.`,
   );
   console.log(`Screenshot in ${cartella}`);
 } finally {

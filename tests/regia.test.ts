@@ -44,7 +44,8 @@ describe('Regia', () => {
           r.azioneMuovi(0) ??
           r.azioneEsciNegozio() ??
           r.azioneCreatura('combatti') ??
-          r.azioneReliquia(null));
+          r.azioneReliquia(null) ??
+          r.azioneStatistica('forza'));
       expect(azione).not.toBeNull();
       expect(r.esegui(azione).ok).toBe(true);
       if (++passi > 1000) throw new Error('non finisce');

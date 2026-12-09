@@ -17,7 +17,6 @@ import {
   risolviEvento,
   ritira,
   scegliReliquia,
-  scegliSfida,
   scegliStatistica,
   definizioneDrago,
   moneteIniziali,
@@ -91,6 +90,7 @@ export function nuovaPartita(config: ConfigPartita, seme: number): StatoPartita 
     id,
     turno: turniDraghi[i]!,
     comparso: false,
+    partito: false,
     reame: i === scelti.length - 1,
     santuari: [] as string[],
   }));
@@ -130,7 +130,7 @@ export function nuovaPartita(config: ConfigPartita, seme: number): StatoPartita 
       creatureBattute: 0,
       eventiRischiosi: 0,
       giri: 0,
-      sfida: null,
+      sfide: [],
       sfideCompletate: [],
       ritiriUsati: 0,
       premiInSospeso: [],
@@ -185,9 +185,6 @@ export function applicaAzione(stato: StatoPartita, datiAzione: unknown): Risulta
       break;
     case 'ritira':
       ritira(ctx, g);
-      break;
-    case 'scegliSfida':
-      scegliSfida(ctx, g, azione.drago);
       break;
     case 'scegliStatistica':
       scegliStatistica(ctx, g, azione.statistica);
@@ -249,12 +246,6 @@ function controlla(stato: StatoPartita, g: Giocatore, azione: Azione): CodiceErr
     case 'ritira':
       if (fase.tipo !== 'sceltaAggiusto') return 'faseSbagliata';
       return fase.ritiro ? null : 'ritiroNonDisponibile';
-    case 'scegliSfida': {
-      if (fase.tipo !== 'sceltaSantuario') return 'faseSbagliata';
-      if (azione.drago === null) return null;
-      if (!fase.draghi.includes(azione.drago)) return 'sfidaNonValida';
-      return g.monete >= (definizioneDrago(stato, azione.drago)?.costo ?? 0) ? null : 'moneteInsufficienti';
-    }
     case 'scegliStatistica':
       return fase.tipo === 'sceltaStatistica' ? null : 'faseSbagliata';
     case 'scegliBivio':

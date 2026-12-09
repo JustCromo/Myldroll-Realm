@@ -5,8 +5,8 @@ import { prezzoPer } from '../src/engine/flusso.ts';
 import { successiviAttuali } from '../src/engine/mappa.ts';
 import { caricaContenuti, caricaMappa } from '../src/data/schemi.ts';
 import { azioneBotSemplice } from '../src/bots/semplice.ts';
-import type { EventoGioco, RisultatoAzione, SfidaDrago, StatoPartita } from '../src/engine/tipi.ts';
-import { conTiri, contenutiProva, fileContenuti, fileMappaProva, partitaDiProva, partitaSuMappa, type CasellaFile } from './aiuto.ts';
+import type { EventoGioco, RisultatoAzione, SfidaDrago, SfidaInCorso, StatoPartita } from '../src/engine/tipi.ts';
+import { conTiri, contenutiProva, semeCon, fileContenuti, fileMappaProva, partitaDiProva, partitaSuMappa, type CasellaFile } from './aiuto.ts';
 
 function ok(r: RisultatoAzione): { stato: StatoPartita; eventi: EventoGioco[] } {
   if (!r.ok) throw new Error(`azione rifiutata: ${r.errore}`);
@@ -52,22 +52,34 @@ function fileMappaDraghi() {
   };
 }
 
-/** Partita a 2 sulla mappa dei draghi, con un solo drago (`drago`) già comparso su s1 e s2. */
+/** Sfida appena partita, come la crea l'arrivo del drago. */
+const nuovaSfida = (drago: string, extra: Partial<SfidaInCorso> = {}): SfidaInCorso => ({
+  drago,
+  tiri: [],
+  esito: 'inCorso',
+  santuario: false,
+  reliquia: false,
+  ...extra,
+});
+
+/**
+ * Partita a 2 sulla mappa dei draghi, con un solo drago (`drago`) arrivato al turno 1 su s1 e s2:
+ * tutti e due i giocatori hanno la sua sfida in corso.
+ */
 function conDrago(drago: string, modifica: (s: StatoPartita) => void = () => {}): StatoPartita {
   const s = partitaSuMappa(fileMappaDraghi());
-  s.draghi = [{ id: drago, turno: 2, comparso: true, reame: false, santuari: ['s1', 's2'] }];
+  s.draghi = [{ id: drago, turno: 1, comparso: true, partito: false, reame: false, santuari: ['s1', 's2'] }];
+  for (const g of s.giocatori) g.sfide = [nuovaSfida(drago)];
   modifica(s);
   return s;
 }
 
 const tira = (s: StatoPartita, giocatore = 'g1') => applicaAzione(s, { tipo: 'tira', giocatore });
-const sfida = (s: StatoPartita, drago: string | null) => applicaAzione(s, { tipo: 'scegliSfida', giocatore: 'g1', drago });
 
-/** Il giocatore 1 ha la sfida in corso; si salta direttamente al suo prossimo tiro. */
+/** Il giocatore 1 ha già fatto `tiri` per la sfida; da c1 con 10-12 si arriva su caselle normali. */
 function inSfida(drago: string, tiri: number[] = [], modifica: (s: StatoPartita) => void = () => {}): StatoPartita {
   return conDrago(drago, (s) => {
-    g1(s).sfida = { drago, tiri };
-    // Da c1 con 10-12 si arriva su caselle normali, senza bivi.
+    g1(s).sfide = [nuovaSfida(drago, { tiri })];
     g1(s).posizione = 'c1';
     modifica(s);
   });
@@ -75,35 +87,50 @@ function inSfida(drago: string, tiri: number[] = [], modifica: (s: StatoPartita)
 
 describe('sfide: esito e probabilità', () => {
   const S = {
-    fuoco: { tipo: 'somma', min: 22, max: 36 },
+    fuoco: { tipo: 'somma', min: 22, max: 600 },
     pietra: { tipo: 'somma', min: 18, max: 22 },
-    marea: { tipo: 'coppia', primo: { da: 1, a: 6 }, secondo: { da: 9, a: 12 } },
+    marea: { tipo: 'coppia', primo: { da: 1, a: 6 }, secondo: { da: 9, a: 100 } },
     gelo: { tipo: 'coppia', primo: { parita: 'dispari' }, secondo: { parita: 'dispari' } },
     tempesta: { tipo: 'vicini', differenza: 1 },
-    bosco: { tipo: 'almenoUno', da: 11, a: 12 },
+    bosco: { tipo: 'almeno', da: 11, a: 100, volte: 1 },
+    oro: { tipo: 'almeno', da: 8, a: 100, volte: 2 },
   } satisfies Record<string, SfidaDrago>;
 
   it.each<[string, SfidaDrago, number[], string]>([
     ['somma alta: ancora possibile', S.fuoco, [5, 6], 'inCorso'],
     ['somma alta: impossibile dopo due tiri bassi', S.fuoco, [1, 1], 'fallita'],
     ['somma alta: sicura dopo due 12', S.fuoco, [12, 11], 'riuscita'],
+    ['somma alta: un d20 aiuta', S.fuoco, [20, 2], 'riuscita'],
     ['somma tra 18 e 22: riuscita', S.pietra, [6, 6, 8], 'riuscita'],
     ['somma tra 18 e 22: troppo alta', S.pietra, [12, 12], 'fallita'],
     ['coppia basso-alto: riuscita', S.marea, [7, 3, 10], 'riuscita'],
+    ['coppia basso-alto: alto col d20', S.marea, [2, 17], 'riuscita'],
     ['coppia basso-alto: ordine sbagliato', S.marea, [10, 3, 7], 'fallita'],
     ['due dispari di fila', S.gelo, [2, 5, 7], 'riuscita'],
     ['dispari non di fila', S.gelo, [5, 2, 7], 'fallita'],
     ['vicini: 7 e 8', S.tempesta, [7, 8], 'riuscita'],
     ['vicini: mai', S.tempesta, [1, 5, 9], 'fallita'],
-    ['almeno un 11-12 al primo', S.bosco, [12], 'riuscita'],
-    ['almeno un 11-12: ancora due tiri', S.bosco, [3], 'inCorso'],
+    ['almeno un 11 al primo', S.bosco, [12], 'riuscita'],
+    ['almeno un 11: ancora due tiri', S.bosco, [3], 'inCorso'],
+    ['due tiri da 8: riuscita', S.oro, [8, 2, 11], 'riuscita'],
+    ['due tiri da 8: impossibile dopo due bassi', S.oro, [3, 2], 'fallita'],
+    ['due tiri da 8: ancora possibile', S.oro, [9, 2], 'inCorso'],
   ])('%s', (_n, s, tiri, atteso) => {
     expect(esitoSfida(s, tiri, 3)).toBe(atteso);
   });
 
-  it('le probabilità sono quelle del documento (±4%)', () => {
+  it('con i dadi grandi in gioco, una somma non si dà per persa troppo presto', () => {
+    expect(esitoSfida(S.fuoco, [1], 3, 12)).toBe('inCorso');
+    expect(esitoSfida(S.fuoco, [1, 1], 3, 12)).toBe('fallita');
+    expect(esitoSfida(S.fuoco, [1, 1], 3, 100)).toBe('inCorso');
+    // una somma tra due valori resta aperta fino all'ultimo tiro
+    expect(esitoSfida(S.pietra, [9, 9], 3, 100)).toBe('inCorso');
+    expect(esitoSfida(S.pietra, [9, 9, 2], 3, 100)).toBe('riuscita');
+  });
+
+  it('le probabilità col d12 sono intorno al 30-45% (±4% dal documento)', () => {
     const contenuti = contenutiProva();
-    const attese: Record<string, number> = { fuoco: 37, marea: 30, tempesta: 40, pietra: 32, gelo: 37, bosco: 42, oro: 70, ombra: 42 };
+    const attese: Record<string, number> = { fuoco: 37, marea: 30, tempesta: 40, pietra: 32, gelo: 37, bosco: 42, oro: 38, ombra: 42 };
     for (const d of contenuti.draghi) {
       expect(Math.abs(probabilitaSfida(d.sfida, 3) * 100 - attese[d.id]!)).toBeLessThanOrEqual(4);
     }
@@ -125,110 +152,147 @@ describe('draghi in partita', () => {
     expect(new Set(s.draghi.map((d) => d.id)).size).toBe(3);
     expect(s.draghi.map((d) => d.turno)).toEqual([6, 14, 22]);
     expect(s.draghi.map((d) => d.reame)).toEqual([false, false, true]);
-    expect(s.draghi.every((d) => !d.comparso)).toBe(true);
+    expect(s.draghi.every((d) => !d.comparso && !d.partito)).toBe(true);
+    expect(s.giocatori.every((g) => g.sfide.length === 0)).toBe(true);
     // stesso seme, stessi draghi
     expect(partitaDiProva(5).draghi).toEqual(s.draghi);
     const diversi = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((seme) => partitaDiProva(seme).draghi.map((d) => d.id).join()));
     expect(diversi.size).toBeGreaterThan(1);
   });
 
-  it('il drago compare all\'inizio del suo turno e accende 3-4 Santuari tra quelli della mappa', () => {
-    let s = partitaDiProva(2, 30, 2);
-    s.draghi[0]!.turno = 2;
-    for (let i = 0; i < 400 && !s.draghi[0]!.comparso; i++) {
+  it('il drago compare a inizio turno, accende 3-4 Santuari, la sfida parte per tutti; dopo 3 turni vola via', () => {
+    let s = partitaDiProva(2, 30, 3);
+    s.draghi = [{ ...s.draghi[0]!, turno: 2 }];
+    const visti: { turno: number; presente: boolean; tiri: number[] }[] = [];
+    let comparso: EventoGioco | undefined;
+    let partito = false;
+    for (let i = 0; i < 2000 && s.turno <= 6; i++) {
       const r = ok(applicaAzione(s, azioneBotSemplice(s)));
-      const comparso = r.eventi.find((e) => e.tipo === 'dragoComparso');
-      if (comparso) {
-        expect(r.stato.turno).toBe(2);
-        expect(tipi(r.eventi).indexOf('nuovoTurno')).toBeLessThan(tipi(r.eventi).indexOf('dragoComparso'));
+      for (const e of r.eventi) {
+        if (e.tipo === 'dragoComparso') {
+          comparso = e;
+          expect(r.stato.turno).toBe(2);
+          expect(tipi(r.eventi).indexOf('nuovoTurno')).toBeLessThan(tipi(r.eventi).indexOf('dragoComparso'));
+          expect(r.stato.giocatori.map((g) => g.sfide.map((x) => x.drago))).toEqual([[e.drago], [e.drago], [e.drago]]);
+        }
+        if (e.tipo === 'dragoPartito') {
+          partito = true;
+          expect(r.stato.turno).toBe(5);
+        }
       }
       s = r.stato;
+      const d = s.draghi[0]!;
+      visti.push({ turno: s.turno, presente: d.comparso && !d.partito, tiri: s.giocatori.map((g) => g.sfide[0]?.tiri.length ?? -1) });
     }
+    expect(comparso).toBeDefined();
+    expect(partito).toBe(true);
+    expect(visti.filter((v) => v.presente).every((v) => v.turno >= 2 && v.turno <= 4)).toBe(true);
+    // mai più di 3 tiri per sfida
+    expect(visti.every((v) => v.tiri.every((n) => n <= 3))).toBe(true);
     const d = s.draghi[0]!;
-    expect(d.comparso).toBe(true);
-    const santuari = Object.values(s.mappa.caselle).filter((c) => c.tipo === 'santuario').map((c) => c.id);
-    for (const id of d.santuari) expect(santuari).toContain(id);
-    expect(d.santuari.length).toBe(Math.min(santuari.length, Math.max(3, d.santuari.length)));
+    expect(d).toMatchObject({ comparso: true, partito: true, santuari: [] });
+    expect(s.giocatori.every((g) => g.sfide.length === 0)).toBe(true);
   });
 
-  it('fermandosi esattamente su un Santuario acceso si può accettare la sfida', () => {
-    const s = conTiri(conDrago('bosco', (x) => (g1(x).posizione = 'j')), [1]);
+  it('tutti i dadi contano per la sfida, anche quelli speciali', () => {
+    const s = inSfida('bosco', [3], (x) => (g1(x).usabili = ['d20']));
+    s.seme = semeCon((g) => g.dado(20) === 17);
+    const { eventi } = ok(applicaAzione(s, { tipo: 'tira', giocatore: 'g1', dado: 'd20' }));
+    expect(eventi).toContainEqual({ tipo: 'sfidaTiro', giocatore: 'g1', drago: 'bosco', tiri: [3, 17], esito: 'riuscita' });
+  });
+
+  it('il Drago d\'Oro non fa pagare niente', () => {
+    const s = conTiri(inSfida('oro', [9], (x) => (g1(x).monete = 0)), [10]);
     const { stato, eventi } = ok(tira(s));
-    expect(stato.fase).toEqual({ tipo: 'sceltaSantuario', draghi: ['bosco'] });
-    expect(eventi).toContainEqual({ tipo: 'santuarioRaggiunto', giocatore: 'g1', draghi: ['bosco'] });
-    const dopo = ok(sfida(stato, 'bosco'));
-    expect(g1(dopo.stato).sfida).toEqual({ drago: 'bosco', tiri: [] });
-    expect(dopo.stato.indiceGiocatore).toBe(1);
+    expect(eventi).toContainEqual(expect.objectContaining({ tipo: 'sfidaRiuscita', drago: 'oro' }));
+    expect(g1(stato).monete).toBe(0);
+    expect(g1(stato).fortuna).toBe(2);
   });
 
-  it('si può rifiutare la sfida', () => {
-    const s = ok(tira(conTiri(conDrago('bosco', (x) => (g1(x).posizione = 'j')), [1]))).stato;
-    expect(g1(ok(sfida(s, null)).stato).sfida).toBeNull();
-  });
-
-  it.each<[string, (s: StatoPartita) => void]>([
-    ['Santuario spento (nessun drago comparso)', (s) => (s.draghi[0]!.comparso = false)],
-    ['Santuario non acceso da quel drago', (s) => (s.draghi[0]!.santuari = ['s2'])],
-    ['sfida già completata', (s) => (g1(s).sfideCompletate = ['bosco'])],
-    ['un\'altra sfida in corso', (s) => (g1(s).sfida = { drago: 'tempesta', tiri: [] })],
-  ])('niente sfida se: %s', (_n, modifica) => {
-    const { stato } = ok(tira(conTiri(conDrago('bosco', (x) => ((g1(x).posizione = 'j'), modifica(x))), [1])));
-    expect(stato.fase.tipo).toBe('attesaTiro');
-  });
-
-  it('passare sopra un Santuario senza fermarsi non conta', () => {
-    const { stato } = ok(tira(conTiri(conDrago('bosco', (x) => (g1(x).posizione = 'j')), [2])));
-    expect(stato.fase.tipo).not.toBe('sceltaSantuario');
-  });
-
-  it('il Drago d\'Oro chiede 5 Monete per iniziare', () => {
-    const povero = ok(tira(conTiri(conDrago('oro', (x) => ((g1(x).posizione = 'j'), (g1(x).monete = 4))), [1]))).stato;
-    expect(povero.fase.tipo).toBe('attesaTiro');
-    const ricco = ok(tira(conTiri(conDrago('oro', (x) => ((g1(x).posizione = 'j'), (g1(x).monete = 7))), [1]))).stato;
-    const { stato, eventi } = ok(sfida(ricco, 'oro'));
-    expect(eventi).toContainEqual({ tipo: 'sfidaIniziata', giocatore: 'g1', drago: 'oro', costo: 5 });
-    expect(g1(stato).monete).toBe(2);
-  });
-
-  it.each<[string, string | null, string]>([
-    ['un drago non offerto', 'fuoco', 'sfidaNonValida'],
-    ['un id inventato', '__proto__', 'sfidaNonValida'],
-  ])('rifiuta la sfida con %s', (_n, drago, codice) => {
-    const s = ok(tira(conTiri(conDrago('bosco', (x) => (g1(x).posizione = 'j')), [1]))).stato;
-    expect(errore(sfida(s, drago))).toBe(codice);
-    expect(errore(applicaAzione(s, { tipo: 'scegliSfida', giocatore: 'g2', drago: 'bosco' }))).toBe('fuoriTurno');
-    expect(errore(sfida(conDrago('bosco'), 'bosco'))).toBe('faseSbagliata');
+  it('l\'azione per scegliere la sfida non esiste più', () => {
+    const s = conDrago('bosco');
+    expect(errore(applicaAzione(s, { tipo: 'scegliSfida', giocatore: 'g1', drago: 'bosco' } as never))).toBe('azioneNonValida');
   });
 });
 
 describe('svolgimento della sfida', () => {
-  it('i tiri di movimento col d12 contano; riuscita = +5 Gloria, +1 alla statistica, poi la reliquia del drago', () => {
-    const s = conTiri(inSfida('bosco', [3]), [12]);
+  it('riuscita senza Santuario: +5 Gloria e +1 alla statistica, niente reliquia', () => {
+    const s = conTiri(inSfida('bosco', [3]), [11]);
     const { stato, eventi } = ok(tira(s));
-    expect(eventi).toContainEqual({ tipo: 'sfidaTiro', giocatore: 'g1', drago: 'bosco', tiri: [3, 12], esito: 'riuscita' });
+    expect(eventi).toContainEqual({ tipo: 'sfidaTiro', giocatore: 'g1', drago: 'bosco', tiri: [3, 11], esito: 'riuscita' });
     expect(tipi(eventi)).toContain('sfidaRiuscita');
-    expect(g1(stato)).toMatchObject({ gloria: expect.any(Number), fortuna: 2, sfida: null, sfideCompletate: ['bosco'] });
-    expect(g1(stato).gloria).toBeGreaterThanOrEqual(5);
-    // a fine turno: reliquia del drago, 1 fra 2
+    expect(g1(stato)).toMatchObject({ gloria: 5, fortuna: 2, sfideCompletate: ['bosco'] });
+    expect(g1(stato).sfide[0]).toMatchObject({ esito: 'riuscita', reliquia: false });
+    expect(stato.fase.tipo).toBe('attesaTiro');
+    expect(stato.indiceGiocatore).toBe(1);
+  });
+
+  it('Santuario prima, riuscita dopo: si sceglie la reliquia del drago (1 fra 2)', () => {
+    const s = conTiri(inSfida('bosco', [3], (x) => (g1(x).sfide[0]!.santuario = true)), [12]);
+    const { stato } = ok(tira(s));
     expect(stato.fase.tipo).toBe('sceltaReliquia');
     if (stato.fase.tipo !== 'sceltaReliquia') return;
     expect([...stato.fase.opzioni].sort()).toEqual(['coronaDiRami', 'semeAntico']);
     const finale = ok(applicaAzione(stato, { tipo: 'scegliReliquia', giocatore: 'g1', reliquia: 'semeAntico' })).stato;
     expect(g1(finale).reliquie).toEqual(['semeAntico']);
+    expect(g1(finale).sfide[0]!.reliquia).toBe(true);
     expect(finale.indiceGiocatore).toBe(1);
   });
 
-  it('dopo 3 tiri senza riuscire la sfida fallisce e si può riprovare', () => {
-    const { stato, eventi } = ok(tira(conTiri(inSfida('bosco', [3, 4]), [5])));
-    expect(eventi).toContainEqual({ tipo: 'sfidaFallita', giocatore: 'g1', drago: 'bosco' });
-    expect(g1(stato)).toMatchObject({ sfida: null, sfideCompletate: [] });
+  it('riuscita prima, Santuario dopo: la reliquia arriva quando ci si ferma', () => {
+    const s = conTiri(
+      conDrago('bosco', (x) => {
+        g1(x).posizione = 'j';
+        g1(x).sfide = [nuovaSfida('bosco', { tiri: [12], esito: 'riuscita' })];
+      }),
+      [1],
+    );
+    const { stato, eventi } = ok(tira(s));
+    expect(eventi).toContainEqual({ tipo: 'santuarioRaggiunto', giocatore: 'g1', draghi: ['bosco'] });
+    expect(stato.fase.tipo).toBe('sceltaReliquia');
+    // fermarsi di nuovo su un Santuario non dà una seconda reliquia
+    const dopo = ok(applicaAzione(stato, { tipo: 'scegliReliquia', giocatore: 'g1', reliquia: null })).stato;
+    const ancora = conTiri(
+      conDrago('bosco', (x) => {
+        x.giocatori[0] = { ...g1(dopo), posizione: 'a5' };
+      }),
+      [1],
+    );
+    expect(ok(tira(ancora)).stato.fase.tipo).toBe('attesaTiro');
   });
 
-  it('i dadi speciali non contano per la sfida', () => {
-    const s = inSfida('bosco', [3], (x) => (g1(x).usabili = ['d4']));
-    const { stato, eventi } = ok(applicaAzione(s, { tipo: 'tira', giocatore: 'g1', dado: 'd4' }));
-    expect(tipi(eventi)).not.toContain('sfidaTiro');
-    expect(g1(stato).sfida).toEqual({ drago: 'bosco', tiri: [3] });
+  it('fermarsi sul Santuario a sfida in corso lo segna, senza chiedere niente', () => {
+    const { stato, eventi } = ok(tira(conTiri(conDrago('bosco', (x) => (g1(x).posizione = 'j')), [1])));
+    expect(eventi).toContainEqual({ tipo: 'santuarioRaggiunto', giocatore: 'g1', draghi: ['bosco'] });
+    expect(g1(stato).sfide[0]).toMatchObject({ santuario: true, tiri: [1] });
+    expect(stato.fase.tipo).toBe('attesaTiro');
+    expect(stato.indiceGiocatore).toBe(1);
+  });
+
+  it.each<[string, (s: StatoPartita) => void]>([
+    ['Santuario non acceso da quel drago', (s) => (s.draghi[0]!.santuari = ['s2'])],
+    ['drago già volato via', (s) => ((s.draghi[0]!.partito = true), (s.draghi[0]!.santuari = []))],
+    ['sfida fallita', (s) => (g1(s).sfide = [nuovaSfida('bosco', { tiri: [1, 1, 1], esito: 'fallita' })])],
+    ['nessuna sfida', (s) => (g1(s).sfide = [])],
+  ])('il Santuario non conta se: %s', (_n, modifica) => {
+    const { stato, eventi } = ok(tira(conTiri(conDrago('bosco', (x) => ((g1(x).posizione = 'j'), modifica(x))), [1])));
+    expect(tipi(eventi)).not.toContain('santuarioRaggiunto');
+    expect(g1(stato).sfide.every((x) => !x.santuario)).toBe(true);
+  });
+
+  it('passare sopra un Santuario senza fermarsi non conta', () => {
+    const { stato } = ok(tira(conTiri(conDrago('bosco', (x) => (g1(x).posizione = 'j')), [2])));
+    expect(g1(stato).sfide[0]!.santuario).toBe(false);
+  });
+
+  it('dopo 3 tiri senza riuscire la sfida fallisce: niente premi', () => {
+    const { stato, eventi } = ok(tira(conTiri(inSfida('bosco', [3, 4]), [5])));
+    expect(eventi).toContainEqual({ tipo: 'sfidaFallita', giocatore: 'g1', drago: 'bosco' });
+    expect(g1(stato)).toMatchObject({ gloria: 0, fortuna: 1, sfideCompletate: [] });
+    expect(g1(stato).sfide[0]!.esito).toBe('fallita');
+    // i tiri dopo non contano più
+    const altro = conTiri(conDrago('bosco', (x) => ((x.giocatori[0] = { ...g1(stato) }), (x.indiceGiocatore = 0))), [12]);
+    expect(tipi(ok(tira(altro)).eventi)).not.toContain('sfidaTiro');
   });
 
   it('conta il tiro, non l\'aggiusto', () => {
@@ -238,8 +302,21 @@ describe('svolgimento della sfida', () => {
     expect(eventi).toContainEqual(expect.objectContaining({ tipo: 'sfidaTiro', tiri: [10], esito: 'inCorso' }));
   });
 
-  it('Drago dell\'Ombra: +1 a scelta, poi la reliquia', () => {
-    const { stato } = ok(tira(conTiri(inSfida('ombra', []), [1])));
+  it('due draghi presenti insieme: lo stesso tiro vale per tutte e due le sfide', () => {
+    const s = conTiri(
+      conDrago('bosco', (x) => {
+        x.draghi.push({ id: 'ombra', turno: 1, comparso: true, partito: false, reame: false, santuari: ['s2'] });
+        g1(x).sfide = [nuovaSfida('bosco'), nuovaSfida('ombra')];
+        g1(x).posizione = 'c1';
+      }),
+      [11],
+    );
+    const { eventi } = ok(tira(s));
+    expect(eventi.filter((e) => e.tipo === 'sfidaTiro').map((e) => (e as { drago: string }).drago)).toEqual(['bosco', 'ombra']);
+  });
+
+  it('Drago dell\'Ombra: +1 a scelta (poi la reliquia, se c\'è stato il Santuario)', () => {
+    const { stato } = ok(tira(conTiri(inSfida('ombra', [], (x) => (g1(x).sfide[0]!.santuario = true)), [1])));
     expect(stato.fase).toEqual({ tipo: 'sceltaStatistica' });
     expect(errore(applicaAzione(stato, { tipo: 'scegliStatistica', giocatore: 'g1', statistica: 'magia' }))).toBe('azioneNonValida');
     const dopo = ok(applicaAzione(stato, { tipo: 'scegliStatistica', giocatore: 'g1', statistica: 'astuzia' })).stato;
@@ -248,7 +325,10 @@ describe('svolgimento della sfida', () => {
   });
 
   it('se le reliquie del drago sono già tutte prese, il turno finisce', () => {
-    const s = conTiri(inSfida('bosco', [], (x) => (g2(x).reliquie = ['semeAntico', 'coronaDiRami'])), [11]);
+    const s = conTiri(
+      inSfida('bosco', [], (x) => ((g2(x).reliquie = ['semeAntico', 'coronaDiRami']), (g1(x).sfide[0]!.santuario = true))),
+      [11],
+    );
     const { stato } = ok(tira(s));
     expect(stato.fase.tipo).toBe('attesaTiro');
     expect(stato.indiceGiocatore).toBe(1);
@@ -297,7 +377,7 @@ describe('Drago del Reame', () => {
   /** Il Reame `drago` compare all'inizio del turno 2: si fa tirare 1 all'ultimo giocatore del turno 1. */
   function conReame(drago: string, modifica: (s: StatoPartita) => void = () => {}): { stato: StatoPartita; eventi: EventoGioco[] } {
     const s = partitaSuMappa(fileMappaDraghi());
-    s.draghi = [{ id: drago, turno: 2, comparso: false, reame: true, santuari: [] }];
+    s.draghi = [{ id: drago, turno: 2, comparso: false, partito: false, reame: true, santuari: [] }];
     s.indiceGiocatore = 1;
     g2(s).posizione = 'a5';
     modifica(s);
@@ -414,7 +494,9 @@ describe('dati dei draghi', () => {
     ['drago ripetuto', (f) => (f.draghi[1]!.id = f.draghi[0]!.id), /ripetuto/],
     ['sfida sconosciuta', (f) => (f.draghi[0]!.sfida = { tipo: 'indovinello' }), /draghi/i],
     ['somma rovesciata', (f) => (f.draghi[0]!.sfida = { tipo: 'somma', min: 30, max: 10 }), /draghi/i],
-    ['condizione su facce oltre il 12', (f) => (f.draghi[0]!.sfida = { tipo: 'almenoUno', da: 11, a: 20 }), /draghi/i],
+    ['condizione su facce oltre il 100', (f) => (f.draghi[0]!.sfida = { tipo: 'almeno', da: 11, a: 101, volte: 1 }), /draghi/i],
+    ['almeno zero volte', (f) => (f.draghi[0]!.sfida = { tipo: 'almeno', da: 11, a: 12, volte: 0 }), /draghi/i],
+    ['costo (non esiste più)', (f) => ((f.draghi[0] as Record<string, unknown>).costo = 5), /draghi/i],
     ['trasformazione sconosciuta', (f) => (f.draghi[0]!.reame = { tipo: 'apocalisse' }), /draghi/i],
     ['statistica inventata', (f) => (f.draghi[0]!.statistica = 'magia'), /draghi/i],
     ['reliquia di un drago inesistente', (f) => (f.reliquie[0]!.drago = 'unicorno'), /drago che non esiste/],
@@ -431,8 +513,8 @@ describe('dati dei draghi', () => {
 });
 
 describe('partite intere coi draghi', () => {
-  it('40 partite di bot: compaiono 3 draghi, la mappa si trasforma, qualche sfida riesce, nessuna azione rifiutata', () => {
-    const conteggio = { draghi: 0, trasformazioni: 0, iniziate: 0, riuscite: 0 };
+  it('40 partite di bot: compaiono e ripartono 3 draghi, la mappa si trasforma, qualche sfida riesce, nessuna azione rifiutata', () => {
+    const conteggio = { draghi: 0, partiti: 0, trasformazioni: 0, tiri: 0, riuscite: 0, santuari: 0 };
     for (let seme = 1; seme <= 40; seme++) {
       let stato = nuovaPartita(
         {
@@ -451,7 +533,9 @@ describe('partite intere coi draghi', () => {
         for (const e of r.eventi) {
           if (e.tipo === 'dragoComparso') conteggio.draghi++;
           if (e.tipo === 'trasformazione') conteggio.trasformazioni++;
-          if (e.tipo === 'sfidaIniziata') conteggio.iniziate++;
+          if (e.tipo === 'dragoPartito') conteggio.partiti++;
+          if (e.tipo === 'sfidaTiro') conteggio.tiri++;
+          if (e.tipo === 'santuarioRaggiunto') conteggio.santuari++;
           if (e.tipo === 'sfidaRiuscita') conteggio.riuscite++;
         }
         stato = r.stato;
@@ -459,7 +543,9 @@ describe('partite intere coi draghi', () => {
     }
     expect(conteggio.draghi).toBe(120);
     expect(conteggio.trasformazioni).toBe(40);
-    expect(conteggio.iniziate).toBeGreaterThan(0);
+    expect(conteggio.partiti).toBe(120);
+    expect(conteggio.tiri).toBeGreaterThan(0);
+    expect(conteggio.santuari).toBeGreaterThan(0);
     expect(conteggio.riuscite).toBeGreaterThan(0);
   }, 120_000);
 });

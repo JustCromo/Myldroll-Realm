@@ -9,10 +9,8 @@ import {
   COLORE_EVIDENZA_NUM,
   COLORE_PANNELLO,
   COLORE_RIGA_ATTIVA,
-  COLORE_STRADA,
   COLORE_TESTO,
   COLORE_TESTO_SPENTO,
-  COLORI_AREA,
   COLORI_CASELLA,
   numero,
   PALETTE,
@@ -24,6 +22,8 @@ import { probabilitaSfida } from '../engine/draghi.ts';
 import {
   definizioneDrago,
   definizionePresagio,
+  draghiPresenti,
+  turniRimasti,
   inTestaPerTitolo,
   passiDelTiro,
   probabilitaReliquia,
@@ -41,6 +41,7 @@ import {
   nomePresagio,
   nomeTitolo,
   nomeDrago,
+  nomeDragoBreve,
   descriviEffetti,
   descriviReliquia,
   descrizioneUsabile,
@@ -50,7 +51,9 @@ import {
   premioCreatura,
   testiEvento,
 } from './descrizioni.ts';
-import { adattaMappa, scostamentoPedina, type Punto } from './layout.ts';
+import { scostamentoPedina, type Punto } from './layout.ts';
+import { caricaImmaginiMondo, creaTextureMondo } from './disegnoMappa.ts';
+import type { MappaGenerata } from '../mapgen/index.ts';
 import { Regia } from './regia.ts';
 import type { Velocita } from './impostazioni.ts';
 import { bonusCreatura, costoFuga, prezzoPer } from '../engine/flusso.ts';
@@ -62,11 +65,19 @@ export const ALTEZZA = 720;
 const PANNELLO_X = 900;
 const LARGHEZZA_MAPPA = PANNELLO_X;
 const CENTRO_PANNELLO = PANNELLO_X + (LARGHEZZA - PANNELLO_X) / 2;
-/** Ingrandimento intero delle caselle 16×16 (pixel nitidi). */
-const SCALA_CASELLA = 2;
-const RAGGIO_CASELLA = 16;
+/** Caselle 16×16 a grandezza naturale, come nel disegno della mappa (pixel nitidi). */
+const SCALA_CASELLA = 1;
+const RAGGIO_CASELLA = 8;
 /** Avatar 32×32 a grandezza naturale sulla mappa, ×2 nel pannello e ×3 nella classifica. */
-const DISTANZA_PEDINA = 13;
+const DISTANZA_PEDINA = 8;
+/**
+ * La mappa sta in coordinate lontane dall'interfaccia (da x = MONDO_X in poi): la vede solo la
+ * telecamera della mappa, che si muove e ingrandisce; l'interfaccia la vede la telecamera principale.
+ */
+const MONDO_X = 4000;
+/** Ingrandimenti della mappa: il primo (vista intera) si calcola, gli altri sono interi. */
+const ZOOM_INTERI = [1, 2];
+const ZOOM_INIZIALE = 1;
 /** Tempi a velocità "normale" (ms); la velocità scelta nel modulo li moltiplica. */
 const DURATA_PASSO = 270;
 const PAUSA_BOT = 1000;
@@ -95,6 +106,8 @@ const Y = {
 
 export interface DatiScenaPartita {
   stato: StatoPartita;
+  /** Mappa generata (mondo e sentieri) da cui è nata `stato.mappa`: serve per disegnarla. */
+  generata: MappaGenerata;
   /** Chiamata dalla schermata finale con "Nuova partita". */
   nuovaPartita: () => void;
   velocita?: Velocita;
@@ -109,6 +122,12 @@ const stile = (dimensione: number, colore = COLORE_TESTO): Phaser.Types.GameObje
 /** Scena principale: mappa, pedine e pannello laterale. Lo stato vive nel motore, qui si disegna. */
 export class ScenaPartita extends Phaser.Scene {
   private regia!: Regia;
+  private generata!: MappaGenerata;
+  private camMappa!: Phaser.Cameras.Scene2D.Camera;
+  private zoomPossibili: number[] = [];
+  private trascinamento: { x: number; y: number; attivo: boolean } | null = null;
+  /** Pedina seguita dalla telecamera (-1: nessuna, la mappa è stata spostata a mano). */
+  private seguita = -1;
   private nuovaPartita!: () => void;
   private posizioni = new Map<string, Punto>();
   private pedine: Phaser.GameObjects.Sprite[] = [];
@@ -164,6 +183,8 @@ export class ScenaPartita extends Phaser.Scene {
 
   init(dati: DatiScenaPartita): void {
     this.regia = new Regia(dati.stato);
+    this.generata = dati.generata;
+    this.trascinamento = null;
     this.nuovaPartita = dati.nuovaPartita;
     this.pedine = [];
     this.righeGiocatori = [];
@@ -184,6 +205,7 @@ export class ScenaPartita extends Phaser.Scene {
   }
 
   preload(): void {
+    caricaImmaginiMondo(this);
     for (const a of AVATAR.avatars) {
       if (!this.textures.exists(`avatar-${a}`)) {
         this.load.spritesheet(`avatar-${a}`, urlAvatar(a), { frameWidth: AVATAR.frameWidth, frameHeight: AVATAR.frameHeight });
@@ -229,12 +251,9 @@ export class ScenaPartita extends Phaser.Scene {
 
   create(): void {
     this.preparaGrafica();
-    this.posizioni = adattaMappa(
-      this.regia.stato.mappa,
-      { x: 0, y: 0, larghezza: LARGHEZZA_MAPPA, altezza: ALTEZZA },
-      40,
-    );
+    this.posizioni = new Map(Object.values(this.regia.stato.mappa.caselle).map((c) => [c.id, { x: MONDO_X + c.x, y: c.y }]));
     this.disegnaMappa();
+    this.creaTelecamera();
     this.creaPedine();
     this.creaPannello();
     this.disegnaDraghi();
@@ -251,66 +270,102 @@ export class ScenaPartita extends Phaser.Scene {
 
   private disegnaMappa(): void {
     const mappa = this.regia.stato.mappa;
-    // Macchie colorate delle aree sotto il sentiero.
-    for (const casella of Object.values(mappa.caselle)) {
-      const { x, y } = this.pos(casella.id);
-      this.add.circle(x, y, RAGGIO_CASELLA + 10, COLORI_AREA[casella.area], 0.35);
-    }
-    // Nido del drago al centro della mappa: decorativo, si accende quando c'è un drago.
-    const punti = [...this.posizioni.values()];
-    const centroX = (Math.min(...punti.map((p) => p.x)) + Math.max(...punti.map((p) => p.x))) / 2;
-    const centroY = (Math.min(...punti.map((p) => p.y)) + Math.max(...punti.map((p) => p.y))) / 2;
-    this.nido = this.add.image(centroX, centroY, 'struttura-nido').setScale(3);
-    this.strade = this.add.graphics();
-    this.scorciatoie = this.add.graphics();
+    // Terreno, acqua, sentieri, decorazioni e strutture in un'unica immagine.
+    const disegno = creaTextureMondo(this, this.generata, 'mondo');
+    this.add.image(MONDO_X, 0, 'mondo').setOrigin(0, 0);
+    // Nido del drago al centro della mappa: si accende quando c'è un drago.
+    this.nido = this.add.image(MONDO_X + disegno.nido.x, disegno.nido.y, 'struttura-nido').setDepth(1);
+    this.strade = this.add.graphics().setDepth(2);
+    this.scorciatoie = this.add.graphics().setDepth(2);
     this.disegnaStrade();
 
     for (const casella of Object.values(mappa.caselle)) {
       const { x, y } = this.pos(casella.id);
-      this.immaginiCaselle.set(casella.id, this.add.image(x, y, 'casella-normale'));
+      this.immaginiCaselle.set(casella.id, this.add.image(x, y, 'casella-normale').setDepth(2));
     }
     this.aggiornaCaselle();
-    // Elenco dei draghi in alto a sinistra sulla mappa.
-    // Riquadro sopra il nido, al centro dell'anello (lì non ci sono caselle): Presagio, titoli
-    // in palio e draghi. Un clic apre la scheda. Con la mappa generata (tappa 8) avrà un posto suo.
+    // Presagio, titoli in palio e draghi: riquadro fisso in basso a sinistra sopra la mappa. Un clic apre la scheda.
     this.testoInfo = this.add
-      .text(centroX + 60, centroY - 56, '', {
+      .text(10, ALTEZZA - 10, '', {
         ...stile(12),
         backgroundColor: PALETTE.crema,
         padding: { x: 8, y: 5 },
         lineSpacing: 2,
-        align: 'center',
-        wordWrap: { width: 280 },
+        wordWrap: { width: 330 },
       })
-      .setOrigin(0.5, 1)
+      .setOrigin(0, 1)
       .setDepth(8)
-      .setAlpha(0.9)
+      .setAlpha(0.92)
       .setInteractive({ useHandCursor: true })
       .on('pointerup', () => this.apriFinestra(this.indicePerFinestra(), 'scheda'));
   }
 
-  /** Sentieri: strade fisse, con quelle chiuse dal Drago del Reame tratteggiate. */
+  /**
+   * Telecamera della mappa: guarda solo la parte sinistra dello schermo, segue la pedina di turno,
+   * si trascina col mouse e si ingrandisce con la rotella o i bottoni. Si disegna prima dell'interfaccia.
+   */
+  private creaTelecamera(): void {
+    const { larghezza, altezza } = this.generata.mondo;
+    const cam = this.cameras.add(0, 0, LARGHEZZA_MAPPA, ALTEZZA, false, 'mappa');
+    cam.setBounds(MONDO_X, 0, larghezza, altezza).setRoundPixels(true);
+    const lista = this.cameras.cameras;
+    lista.splice(lista.indexOf(cam), 1);
+    lista.unshift(cam);
+    this.camMappa = cam;
+    const intera = Math.min(LARGHEZZA_MAPPA / larghezza, ALTEZZA / altezza);
+    this.zoomPossibili = [intera, ...ZOOM_INTERI];
+    cam.setZoom(ZOOM_INIZIALE);
+    cam.centerOn(this.pedine[0]?.x ?? MONDO_X + larghezza / 2, this.pedine[0]?.y ?? altezza / 2);
+
+    const sullaMappa = (p: Phaser.Input.Pointer) => p.x < LARGHEZZA_MAPPA && !this.inizio && !this.finestraGiocatore;
+    this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+      if (sullaMappa(p)) this.cambiaZoom(dy > 0 ? -1 : 1);
+    });
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (sullaMappa(p)) this.trascinamento = { x: p.x, y: p.y, attivo: false };
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      const t = this.trascinamento;
+      if (!t || !p.isDown) return;
+      if (!t.attivo && Math.hypot(p.x - t.x, p.y - t.y) < 6) return;
+      t.attivo = true;
+      cam.stopFollow();
+      this.seguita = -1;
+      cam.scrollX -= (p.x - t.x) / cam.zoom;
+      cam.scrollY -= (p.y - t.y) / cam.zoom;
+      t.x = p.x;
+      t.y = p.y;
+    });
+    this.input.on('pointerup', () => (this.trascinamento = null));
+
+    const piccolo = { altezza: 28, dimensioneTesto: 16 };
+    new Bottone(this, 26, 24, 34, '−', () => this.cambiaZoom(-1), piccolo).contenitore.setDepth(9);
+    new Bottone(this, 64, 24, 34, '+', () => this.cambiaZoom(1), piccolo).contenitore.setDepth(9);
+    new Bottone(this, 134, 24, 96, testi.partita.centra, () => this.segui(), { altezza: 28, dimensioneTesto: 13 }).contenitore.setDepth(9);
+  }
+
+  private cambiaZoom(verso: number): void {
+    const cam = this.camMappa;
+    const attuale = this.zoomPossibili.findIndex((z) => Math.abs(z - cam.zoom) < 0.01);
+    const indice = Phaser.Math.Clamp((attuale < 0 ? 1 : attuale) + verso, 0, this.zoomPossibili.length - 1);
+    cam.zoomTo(this.zoomPossibili[indice]!, 250);
+  }
+
+  /** La telecamera segue la pedina del giocatore indicato (di base quello di turno). */
+  private segui(indice = this.regia.stato.indiceGiocatore): void {
+    const pedina = this.pedine[indice];
+    if (!pedina) return;
+    this.camMappa.startFollow(pedina, true, 0.12, 0.12);
+    this.seguita = indice;
+  }
+
+  /** I sentieri sono nel disegno della mappa: qui si segnano solo le strade chiuse dal Drago del Reame. */
   private disegnaStrade(): void {
     const stato = this.regia.stato;
     const g = this.strade;
     g.clear();
     const chiusa = (da: string, verso: string) => !successiviAttuali(stato, da).includes(verso);
-    for (const [larghezza, colore] of [
-      [10, COLORE_BORDO],
-      [6, COLORE_STRADA],
-    ] as const) {
-      g.lineStyle(larghezza, colore, 1);
-      for (const casella of Object.values(stato.mappa.caselle)) {
-        const da = this.pos(casella.id);
-        for (const id of casella.successivi) {
-          if (chiusa(casella.id, id)) continue;
-          const a = this.pos(id);
-          g.lineBetween(da.x, da.y, a.x, a.y);
-        }
-      }
-    }
-    // Strade chiuse (crollate o sommerse): tratteggio rosso.
-    g.lineStyle(4, numero(PALETTE.sfortuna), 0.8);
+    g.lineStyle(3, numero(PALETTE.sfortuna), 0.9);
     for (const casella of Object.values(stato.mappa.caselle)) {
       for (const id of casella.successivi) if (chiusa(casella.id, id)) this.tratteggio(g, this.pos(casella.id), this.pos(id));
     }
@@ -319,7 +374,7 @@ export class ScenaPartita extends Phaser.Scene {
 
   private tratteggio(g: Phaser.GameObjects.Graphics, da: Punto, a: Punto): void {
     const lunghezza = Math.hypot(a.x - da.x, a.y - da.y);
-    const pezzi = Math.max(1, Math.floor(lunghezza / 10));
+    const pezzi = Math.max(1, Math.floor(lunghezza / 5));
     for (let i = 0; i < pezzi; i += 2) {
       const t0 = i / pezzi;
       const t1 = Math.min(1, (i + 1) / pezzi);
@@ -350,7 +405,7 @@ export class ScenaPartita extends Phaser.Scene {
     }
     this.segniDraghi = [];
     const stato = this.regia.stato;
-    const comparsi = stato.draghi.filter((d) => d.comparso);
+    const comparsi = draghiPresenti(stato);
     this.nido.setTexture(comparsi.length > 0 ? 'struttura-nido_acceso' : 'struttura-nido');
     const anelliPerCasella = new Map<string, number>();
     for (const d of comparsi) {
@@ -368,8 +423,13 @@ export class ScenaPartita extends Phaser.Scene {
       const { x, y } = this.pos(id);
       this.segniDraghi.push(this.add.circle(x, y, RAGGIO_CASELLA + 1, numero(PALETTE.crema), 0.55).setStrokeStyle(2, numero(PALETTE.cascate)).setDepth(2));
     }
-    const nomi = comparsi.map((d) => `${nomeDrago(d.id).replace(/^Drago (del |della |di |dell'|d')?/, '')}${d.reame ? ` (${testi.drago.reame})` : ''}`);
+    const breve = nomeDragoBreve;
+    const nomi = comparsi.map((d) => {
+      const n = turniRimasti(stato, d);
+      return `${breve(d.id)} (${n <= 1 ? testi.drago.restaUno : formatta(testi.drago.resta, { n })})`;
+    });
     const righe = [`${testi.drago.attivi}: ${nomi.length > 0 ? nomi.join(', ') : testi.drago.nessuno}`];
+    if (stato.reame) righe.push(`${testi.drago.reame}: ${breve(stato.reame.drago)}`);
     const prossimo = stato.draghi.find((d) => !d.comparso && d.turno <= stato.turniTotali);
     if (prossimo) righe.push(formatta(testi.drago.prossimo, { turno: prossimo.turno }));
     this.righeDraghi = righe;
@@ -482,21 +542,13 @@ export class ScenaPartita extends Phaser.Scene {
   }
 
   /** Scorciatoie: tratteggiate e chiare se chiuse, piene se aperte. */
+  /** Scorciatoie ancora chiuse: tratteggio sul primo tratto, finché qualcuno non tira la Leva. */
   private disegnaScorciatoie(): void {
     const g = this.scorciatoie;
     g.clear();
+    g.lineStyle(3, COLORE_BORDO, 0.9);
     for (const s of this.regia.stato.mappa.scorciatoie) {
-      const da = this.pos(s.da);
-      const a = this.pos(s.verso);
-      if (this.regia.stato.scorciatoieAperte.includes(s.id)) {
-        g.lineStyle(10, COLORE_BORDO, 1);
-        g.lineBetween(da.x, da.y, a.x, a.y);
-        g.lineStyle(6, COLORE_STRADA, 1);
-        g.lineBetween(da.x, da.y, a.x, a.y);
-        continue;
-      }
-      g.lineStyle(4, COLORE_BORDO, 0.5);
-      this.tratteggio(g, da, a);
+      if (!this.regia.stato.scorciatoieAperte.includes(s.id)) this.tratteggio(g, this.pos(s.da), this.pos(s.verso));
     }
   }
 
@@ -609,12 +661,13 @@ export class ScenaPartita extends Phaser.Scene {
     stato.giocatori.forEach((g, i) => {
       let nome = g.tipo === 'bot' ? `${g.nome} (${testi.partita.segnaBot})` : g.nome;
       if (g.turniDaSaltare > 0) nome += ` · ${testi.partita.saltaTurnoSegno}`;
-      if (g.sfida) {
+      for (const sf of g.sfide) {
+        const segno = sf.esito === 'riuscita' ? ' ✓' : sf.esito === 'fallita' ? ' ✗' : '';
         nome += ` · ${formatta(testi.drago.sfidaInCorso, {
-          drago: nomeDrago(g.sfida.drago).replace(/^Drago (del |della |di |d')?/, ''),
-          fatti: g.sfida.tiri.length,
-          totale: stato.contenuti.regole.draghi.tiriSfida,
-        })}`;
+          drago: nomeDragoBreve(sf.drago),
+          fatti: sf.tiri.length,
+          totale: stato.contenuti.regole.draghi.turniPermanenza,
+        })}${segno}`;
       }
       const dati = [
         formatta(testi.partita.gloria, { valore: g.gloria }),
@@ -659,8 +712,6 @@ export class ScenaPartita extends Phaser.Scene {
       this.testoMessaggio.setText(formatta(testi.registro.creaturaIncontrata, { nome: attivo.nome, creatura: nomeCreatura(fase.creatura) }));
     } else if (fase.tipo === 'sceltaReliquia') {
       this.testoMessaggio.setText(testi.reliquia.titolo);
-    } else if (fase.tipo === 'sceltaSantuario') {
-      this.testoMessaggio.setText(testi.drago.titoloSantuario);
     } else if (fase.tipo === 'sceltaStatistica') {
       this.testoMessaggio.setText(testi.drago.sceltaStatistica);
     } else if (this.sceltaBersaglio) {
@@ -706,10 +757,6 @@ export class ScenaPartita extends Phaser.Scene {
     }
     if (fase.tipo === 'sceltaReliquia') {
       this.mostraReliquie(fase.opzioni, umano && !this.occupato);
-      return;
-    }
-    if (fase.tipo === 'sceltaSantuario') {
-      this.mostraSantuario(fase.draghi, umano && !this.occupato);
       return;
     }
     if (fase.tipo === 'sceltaStatistica') {
@@ -885,15 +932,19 @@ export class ScenaPartita extends Phaser.Scene {
     this.bottoniScelta.push(esci);
   }
 
-  private evidenziaCasella(id: string, lettera: string | null, alClic: (() => void) | null): void {
+  /** Anello che pulsa su una casella; la lettera si mette spostata verso `lontanoDa` (la casella di partenza). */
+  private evidenziaCasella(id: string, lettera: string | null, alClic: (() => void) | null, lontanoDa?: string): void {
     const { x, y } = this.pos(id);
     const anello = this.add.circle(x, y, RAGGIO_CASELLA + 7).setStrokeStyle(4, COLORE_EVIDENZA_NUM).setDepth(20);
     if (alClic) anello.setInteractive({ useHandCursor: true }).on('pointerup', alClic);
     this.tweens.add({ targets: anello, scale: 1.25, duration: 450, yoyo: true, repeat: -1 });
     this.segniScelta.push(anello);
     if (lettera) {
+      // La lettera va dalla parte opposta alla casella di partenza, così due strade vicine non si coprono.
+      const da = lontanoDa ? this.pos(lontanoDa) : { x, y: y + 1 };
+      const l = Math.hypot(x - da.x, y - da.y) || 1;
       const etichetta = this.add
-        .text(x, y - RAGGIO_CASELLA - 22, lettera, {
+        .text(x + ((x - da.x) / l) * 24, y + ((y - da.y) / l) * 24, lettera, {
           ...stile(22, PALETTE.crema),
           fontStyle: 'bold',
           stroke: PALETTE.contorno,
@@ -908,7 +959,7 @@ export class ScenaPartita extends Phaser.Scene {
   private mostraBivio(opzioni: string[]): void {
     opzioni.forEach((id, i) => {
       const lettera = LETTERE[i] ?? String(i + 1);
-      this.evidenziaCasella(id, lettera, () => this.scegliBivio(id));
+      this.evidenziaCasella(id, lettera, () => this.scegliBivio(id), this.regia.attivo?.posizione);
       this.bottoniScelta.push(
         new Bottone(
           this,
@@ -1083,7 +1134,11 @@ export class ScenaPartita extends Phaser.Scene {
         .setDepth(31);
       this.segniScelta.push(carta);
       this.testoFinestra(x, cy - 92, nomeReliquia(id), 15, 160).setFontStyle('bold');
-      if (def?.rara) this.testoFinestra(x, cy - 50, testi.reliquia.rara, 12, 160);
+      if (def?.drago) {
+        this.testoFinestra(x, cy - 50, formatta(testi.reliquia.delDrago, { drago: nomeDrago(def.drago) }), 12, 160)
+          .setColor(coloreDrago(def.drago))
+          .setFontStyle('bold');
+      } else if (def?.rara) this.testoFinestra(x, cy - 50, testi.reliquia.rara, 12, 160);
       this.testoFinestra(x, cy - 28, def ? descriviReliquia(def.effetto) : '', 13, 160);
       const b = new Bottone(this, x, cy + 92, 150, testi.reliquia.prendi, () => this.prendiReliquia(id, undefined), {
         altezza: 32,
@@ -1102,57 +1157,6 @@ export class ScenaPartita extends Phaser.Scene {
     this.bottoniScelta.push(nessuna);
   }
 
-  /** Santuario acceso: una riga per ogni drago di cui si può iniziare la sfida. */
-  private mostraSantuario(draghi: string[], attivo: boolean): void {
-    const stato = this.regia.stato;
-    const tiri = stato.contenuti.regole.draghi.tiriSfida;
-    const altezzaRiga = 112;
-    const altezza = 130 + draghi.length * altezzaRiga + 40;
-    const { cx, cy } = this.finestra(testi.drago.titoloSantuario, altezza);
-    const alto = cy - altezza / 2;
-    this.testoFinestra(cx, alto + 52, formatta(testi.drago.testoSantuario, { tiri }), 14);
-    draghi.forEach((id, i) => {
-      const def = definizioneDrago(stato, id);
-      if (!def) return;
-      const y = alto + 100 + i * altezzaRiga;
-      const fascia = this.add
-        .rectangle(cx, y + altezzaRiga / 2 - 6, 560, altezzaRiga - 10, numero(PALETTE.pergamena))
-        .setStrokeStyle(3, numero(coloreDrago(id)))
-        .setDepth(31);
-      this.segniScelta.push(fascia);
-      const statistica = def.statistica ? testi.statistiche[def.statistica] : testi.drago.aScelta;
-      const righe = [
-        descriviSfida(def.sfida, tiri),
-        formatta(testi.drago.probabilita, { percentuale: Math.round(probabilitaSfida(def.sfida, tiri) * 100) }) +
-          (def.costo > 0 ? ` · ${formatta(testi.drago.costo, { monete: def.costo })}` : ''),
-        formatta(testi.drago.premio, { gloria: stato.contenuti.regole.draghi.gloriaSfida, statistica }),
-      ];
-      const nome = this.add
-        .text(cx - 268, y, nomeDrago(id), { ...stile(16, coloreDrago(id)), fontStyle: 'bold', stroke: PALETTE.contorno, strokeThickness: 3 })
-        .setDepth(32);
-      const testo = this.add.text(cx - 268, y + 24, righe.join('\n'), { ...stile(13), lineSpacing: 2, wordWrap: { width: 360 } }).setDepth(32);
-      this.segniScelta.push(nome, testo);
-      const b = new Bottone(this, cx + 190, y + 46, 160, testi.drago.accettaBreve, () => this.sfidaDrago(id), {
-        altezza: 40,
-        dimensioneTesto: 15,
-      });
-      b.contenitore.setDepth(32);
-      b.attivo = attivo;
-      this.bottoniScelta.push(b);
-    });
-    const rifiuta = new Bottone(this, cx, alto + altezza - 34, 200, testi.drago.rifiuta, () => this.sfidaDrago(null), {
-      altezza: 34,
-      dimensioneTesto: 15,
-    });
-    rifiuta.contenitore.setDepth(32);
-    rifiuta.attivo = attivo;
-    this.bottoniScelta.push(rifiuta);
-  }
-
-  private sfidaDrago(drago: string | null): void {
-    if (!this.occupato) this.inviaSeValida(this.regia.azioneSfida(drago));
-  }
-
   /** Premio "+1 a scelta": tre bottoni. */
   private mostraSceltaStatistica(attivo: boolean): void {
     const { cx, cy } = this.finestra(testi.drago.sceltaStatistica, 200, 520);
@@ -1167,21 +1171,78 @@ export class ScenaPartita extends Phaser.Scene {
   }
 
   /**
-   * Un drago attraversa la mappa e si posa sul nido. Finché non c'è il suo disegno si usa
-   * il Draghetto ingrandito, colorato come il drago.
+   * Un drago attraversa la mappa e si posa sul nido (o riparte dal nido e se ne va).
+   * Finché non c'è il suo disegno si usa il Draghetto ingrandito, colorato come il drago.
    */
-  private async voloDrago(id: string): Promise<void> {
+  private async voloDrago(id: string, partenza = false): Promise<void> {
+    const cam = this.camMappa;
+    cam.stopFollow();
+    this.seguita = -1;
+    await new Promise<void>((fatto) => {
+      cam.pan(this.nido.x, this.nido.y, 500 * this.ritmo, 'Sine.easeInOut', false, (_c: unknown, t: number) => t >= 1 && fatto());
+    });
+    const vista = cam.worldView;
+    const nido = { x: this.nido.x, y: this.nido.y - 30 };
+    const fuori = { x: partenza ? vista.right + 80 : vista.x - 80, y: vista.y + 80 };
+    const da = partenza ? nido : fuori;
     const drago = this.add
-      .sprite(-80, 140, 'avatar-draghetto', 0)
-      .setScale(4)
+      .sprite(da.x, da.y, 'avatar-draghetto', 0)
+      .setScale(3)
       .setTint(numero(coloreDrago(id)))
-      .setDepth(45);
+      .setDepth(45)
+      .setFlipX(partenza);
+    if (partenza) {
+      drago.play(chiaveAnimazione('draghetto', 'felice'));
+      await this.attesa(400);
+    }
     drago.play(chiaveAnimazione('draghetto', 'cammina'));
-    await this.tween({ targets: drago, x: this.nido.x, y: this.nido.y - 40, duration: 1400, ease: 'Sine.easeInOut' });
-    drago.play(chiaveAnimazione('draghetto', 'felice'));
-    await this.attesa(500);
-    await this.tween({ targets: drago, alpha: 0, scale: 2, duration: 400 });
+    await this.tween({ targets: drago, ...(partenza ? fuori : nido), duration: 1400, ease: 'Sine.easeInOut' });
+    if (!partenza) {
+      drago.play(chiaveAnimazione('draghetto', 'felice'));
+      await this.attesa(500);
+      await this.tween({ targets: drago, alpha: 0, scale: 2, duration: 400 });
+    }
     drago.destroy();
+    this.segui();
+  }
+
+  /** Riquadro che spiega la sfida del drago appena arrivato: vale per tutti, si chiude da solo. */
+  private async cartaDrago(id: string): Promise<void> {
+    const stato = this.regia.stato;
+    const def = definizioneDrago(stato, id);
+    if (!def) return;
+    const turni = stato.contenuti.regole.draghi.turniPermanenza;
+    const statistica = def.statistica ? testi.statistiche[def.statistica] : testi.drago.aScelta;
+    const cx = LARGHEZZA_MAPPA / 2;
+    const cy = ALTEZZA / 2;
+    const fondo = this.add
+      .rectangle(cx, cy, 560, 170, numero(PALETTE.pergamena))
+      .setStrokeStyle(4, numero(coloreDrago(id)))
+      .setDepth(46);
+    const titolo = this.add
+      .text(cx, cy - 62, `${nomeDrago(id)} · ${testi.drago.sfidaPerTutti}`, {
+        ...stile(18, coloreDrago(id)),
+        fontStyle: 'bold',
+        stroke: PALETTE.contorno,
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(47);
+    const righe = [
+      descriviSfida(def.sfida, turni),
+      formatta(testi.drago.probabilita, { percentuale: Math.round(probabilitaSfida(def.sfida, turni) * 100) }),
+      formatta(testi.drago.premio, { gloria: stato.contenuti.regole.draghi.gloriaSfida, statistica }),
+    ];
+    const testo = this.add
+      .text(cx, cy + 14, righe.join('\n'), { ...stile(14), align: 'center', lineSpacing: 4, wordWrap: { width: 520 } })
+      .setOrigin(0.5)
+      .setDepth(47);
+    const parti = [fondo, titolo, testo];
+    for (const p of parti) p.setAlpha(0);
+    await this.tween({ targets: parti, alpha: 1, duration: 250 });
+    await this.attesa(3600);
+    await this.tween({ targets: parti, alpha: 0, duration: 300 });
+    for (const p of parti) p.destroy();
   }
 
   private prendiReliquia(reliquia: string | null, scarta: string | undefined): void {
@@ -1360,6 +1421,7 @@ export class ScenaPartita extends Phaser.Scene {
   /** Decide cosa succede adesso: fine partita, turno del bot o attesa dell'umano. */
   private avanza(): void {
     this.aggiornaPannello();
+    if (this.seguita !== this.regia.stato.indiceGiocatore) this.segui();
     if (this.regia.finita) {
       this.occupato = true;
       this.aggiornaControlli();
@@ -1455,6 +1517,7 @@ export class ScenaPartita extends Phaser.Scene {
           const pedina = this.pedine[indice];
           if (!pedina) break;
           pedina.setDepth(11);
+          if (this.seguita !== indice && !this.trascinamento?.attivo) this.segui(indice);
           const arrivo = this.posPedina(indice, evento.a);
           if (arrivo.x !== pedina.x) pedina.setFlipX(arrivo.x < pedina.x);
           this.animaPedina(indice, 'cammina');
@@ -1553,6 +1616,7 @@ export class ScenaPartita extends Phaser.Scene {
           break;
         case 'nuovoTurno':
           this.aggiornaPannello();
+          this.disegnaDraghi();
           // Le maree aprono e chiudono i bivi a turni alterni.
           this.disegnaStrade();
           if (riga) this.mostraCartello(riga);
@@ -1564,9 +1628,19 @@ export class ScenaPartita extends Phaser.Scene {
           await this.voloDrago(evento.drago);
           this.disegnaDraghi();
           this.mostraCartello(formatta(testi.drago.santuari, { n: evento.santuari.length }), coloreDrago(evento.drago));
-          await this.attesa(900);
+          await this.cartaDrago(evento.drago);
           break;
         }
+        case 'dragoPartito':
+          this.mostraCartello(formatta(testi.drago.parte, { drago: nomeDrago(evento.drago) }), coloreDrago(evento.drago));
+          await this.voloDrago(evento.drago, true);
+          this.disegnaDraghi();
+          break;
+        case 'santuarioRaggiunto':
+          this.aggiornaPannello();
+          if (riga) this.mostraCartello(riga, coloreDrago(evento.draghi[0]!));
+          await this.attesa(900);
+          break;
         case 'trasformazione':
           this.aggiornaCaselle();
           this.disegnaStrade();
@@ -1574,7 +1648,6 @@ export class ScenaPartita extends Phaser.Scene {
           this.mostraCartello(formatta(testi.drago.trasforma, { testo: descriviReame(evento.drago) }), coloreDrago(evento.drago));
           await this.attesa(2200);
           break;
-        case 'sfidaIniziata':
         case 'sfidaTiro':
         case 'sfidaRiuscita':
         case 'sfidaFallita':

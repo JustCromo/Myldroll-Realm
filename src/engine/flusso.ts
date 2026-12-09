@@ -23,6 +23,7 @@ import type {
   MisuraTitolo,
   MotivoMovimento,
   Rarita,
+  SfidaInCorso,
   Statistica,
   StatoPartita,
   UsabileDado,
@@ -191,12 +192,12 @@ function dopoIlTiro(ctx: Contesto, g: Giocatore, valore: number, dado: string, f
     ctx.stato.fase = { tipo: 'sceltaAggiusto', valore, dado, facce, quanti, ritiro };
     return;
   }
-  parti(ctx, g, valore, dado, 0);
+  parti(ctx, g, valore, 0);
 }
 
-/** Il tiro conta per la sfida del drago in corso, poi si parte. */
-function parti(ctx: Contesto, g: Giocatore, valore: number, dado: string, aggiusto: number): void {
-  registraTiroSfida(ctx, g, valore, dado);
+/** Il tiro conta per le sfide dei draghi presenti, poi si parte. */
+function parti(ctx: Contesto, g: Giocatore, valore: number, aggiusto: number): void {
+  registraTiroSfida(ctx, g, valore);
   const bonus = bonusMovimento(ctx.stato);
   if (bonus !== 0) ctx.eventi.push({ tipo: 'bonusMovimento', giocatore: g.id, valore: bonus });
   muovi(ctx, g, Math.max(1, valore + aggiusto + bonus), 'tiro', null);
@@ -211,7 +212,7 @@ export function muoviConAggiusto(ctx: Contesto, g: Giocatore, aggiusto: number):
     ctx.eventi.push({ tipo: 'aggiustoUsato', giocatore: g.id, aggiusto, passi: fase.valore + aggiusto });
   }
   ctx.stato.fase = { tipo: 'attesaTiro' };
-  parti(ctx, g, fase.valore, fase.dado, aggiusto);
+  parti(ctx, g, fase.valore, aggiusto);
 }
 
 /** Ritiri del dado ancora disponibili in questo giro (reliquie "ritiro"). */
@@ -554,16 +555,10 @@ function attivaCasella(ctx: Contesto, g: Giocatore): void {
       fineTurno(ctx, g);
       return;
     }
-    case 'santuario': {
-      const draghi = sfideDisponibili(ctx.stato, g, casella.id);
-      if (draghi.length > 0) {
-        ctx.stato.fase = { tipo: 'sceltaSantuario', draghi };
-        ctx.eventi.push({ tipo: 'santuarioRaggiunto', giocatore: g.id, draghi });
-        return;
-      }
+    case 'santuario':
+      visitaSantuario(ctx, g, casella.id);
       fineTurno(ctx, g);
       return;
-    }
     case 'portale': {
       const portale = casella.portale;
       if (portale && g.monete >= portale.prezzo) {
@@ -902,53 +897,63 @@ function moltiplicatoreOro(stato: StatoPartita): number {
   return r?.tipo === 'oro' ? r.moltiplicatore : 1;
 }
 
-/**
- * Draghi di cui il giocatore può iniziare la sfida su questo Santuario: drago comparso,
- * Santuario acceso da lui, sfida non ancora completata, nessuna altra sfida in corso, Monete per il costo.
- */
-export function sfideDisponibili(stato: StatoPartita, g: Giocatore, casella: string): string[] {
-  if (g.sfida !== null) return [];
-  return stato.draghi
-    .filter((d) => d.comparso && d.santuari.includes(casella) && !g.sfideCompletate.includes(d.id))
-    .filter((d) => g.monete >= (definizioneDrago(stato, d.id)?.costo ?? 0))
-    .map((d) => d.id);
+/** Risultato più alto possibile in un tiro: il dado più grande fra il d12 e quelli speciali. */
+export function facceMassime(stato: StatoPartita): number {
+  let massimo = stato.contenuti.regole.dadoBase;
+  for (const u of stato.contenuti.usabili) if (eDado(u)) massimo = Math.max(massimo, u.facce * u.quanti);
+  return massimo;
 }
 
-/** Scelta già controllata: inizia la sfida (pagando il costo) oppure nessuna. Poi il turno finisce. */
-export function scegliSfida(ctx: Contesto, g: Giocatore, drago: string | null): void {
-  if (drago !== null) {
-    const costo = definizioneDrago(ctx.stato, drago)?.costo ?? 0;
-    cambiaMonete(ctx, g, -costo);
-    g.sfida = { drago, tiri: [] };
-    ctx.eventi.push({ tipo: 'sfidaIniziata', giocatore: g.id, drago, costo });
-  }
-  fineTurno(ctx, g);
+/** Draghi ora sulla mappa. */
+export function draghiPresenti(stato: StatoPartita): DragoInPartita[] {
+  return stato.draghi.filter((d) => d.comparso && !d.partito);
 }
 
-/** Un tiro di movimento col dado base conta per la sfida in corso (i dadi speciali no). */
-function registraTiroSfida(ctx: Contesto, g: Giocatore, valore: number, dado: string): void {
+/** Turni che restano al drago sulla mappa, compreso quello in corso. */
+export function turniRimasti(stato: StatoPartita, d: DragoInPartita): number {
+  return Math.max(0, d.turno + stato.contenuti.regole.draghi.turniPermanenza - stato.turno);
+}
+
+/** Ogni tiro di movimento (con qualsiasi dado) conta per le sfide in corso. */
+function registraTiroSfida(ctx: Contesto, g: Giocatore, valore: number): void {
   const regole = ctx.stato.contenuti.regole;
-  if (g.sfida === null || dado !== `d${regole.dadoBase}`) return;
-  const def = definizioneDrago(ctx.stato, g.sfida.drago);
-  if (!def) {
-    g.sfida = null;
-    return;
+  for (const s of g.sfide) {
+    if (s.esito !== 'inCorso') continue;
+    const def = definizioneDrago(ctx.stato, s.drago);
+    if (!def) continue;
+    s.tiri.push(valore);
+    s.esito = esitoSfida(def.sfida, s.tiri, regole.draghi.turniPermanenza, facceMassime(ctx.stato));
+    ctx.eventi.push({ tipo: 'sfidaTiro', giocatore: g.id, drago: def.id, tiri: [...s.tiri], esito: s.esito });
+    if (s.esito === 'fallita') ctx.eventi.push({ tipo: 'sfidaFallita', giocatore: g.id, drago: def.id });
+    if (s.esito !== 'riuscita') continue;
+    g.sfideCompletate.push(def.id);
+    ctx.eventi.push({ tipo: 'sfidaRiuscita', giocatore: g.id, drago: def.id });
+    cambiaGloria(ctx, g, regole.draghi.gloriaSfida);
+    if (def.statistica) cambiaStatistica(ctx, g, def.statistica, 1);
+    else g.premiInSospeso.push({ tipo: 'statistica' });
+    if (s.santuario) premiaSantuario(g, s);
   }
-  g.sfida.tiri.push(valore);
-  const esito = esitoSfida(def.sfida, g.sfida.tiri, regole.draghi.tiriSfida, regole.dadoBase);
-  ctx.eventi.push({ tipo: 'sfidaTiro', giocatore: g.id, drago: def.id, tiri: [...g.sfida.tiri], esito });
-  if (esito === 'inCorso') return;
-  g.sfida = null;
-  if (esito === 'fallita') {
-    ctx.eventi.push({ tipo: 'sfidaFallita', giocatore: g.id, drago: def.id });
-    return;
+}
+
+/** La reliquia del drago: serve la sfida riuscita più una sosta su un suo Santuario, in qualsiasi ordine. */
+function premiaSantuario(g: Giocatore, s: SfidaInCorso): void {
+  if (s.reliquia) return;
+  s.reliquia = true;
+  g.premiInSospeso.push({ tipo: 'reliquiaDrago', drago: s.drago });
+}
+
+/** Fermo su un Santuario: vale per i draghi presenti che l'hanno acceso e la cui sfida non è fallita. */
+function visitaSantuario(ctx: Contesto, g: Giocatore, casella: string): void {
+  const accesi = draghiPresenti(ctx.stato)
+    .filter((d) => d.santuari.includes(casella))
+    .map((d) => d.id);
+  const valide = g.sfide.filter((s) => accesi.includes(s.drago) && s.esito !== 'fallita');
+  if (valide.length === 0) return;
+  ctx.eventi.push({ tipo: 'santuarioRaggiunto', giocatore: g.id, draghi: valide.map((s) => s.drago) });
+  for (const s of valide) {
+    s.santuario = true;
+    if (s.esito === 'riuscita') premiaSantuario(g, s);
   }
-  g.sfideCompletate.push(def.id);
-  ctx.eventi.push({ tipo: 'sfidaRiuscita', giocatore: g.id, drago: def.id });
-  cambiaGloria(ctx, g, regole.draghi.gloriaSfida);
-  if (def.statistica) cambiaStatistica(ctx, g, def.statistica, 1);
-  else g.premiInSospeso.push({ tipo: 'statistica' });
-  g.premiInSospeso.push({ tipo: 'reliquiaDrago', drago: def.id });
 }
 
 /** Offre le reliquie del drago che nessuno ha ancora. False se non ne restano. */
@@ -983,9 +988,28 @@ function inizioTurno(ctx: Contesto): void {
         }
     }
   }
+  for (const d of draghiPresenti(stato)) {
+    if (turniRimasti(stato, d) <= 0) partenzaDrago(ctx, d);
+  }
   for (const d of stato.draghi) {
     if (!d.comparso && d.turno <= stato.turno) compareDrago(ctx, d);
   }
+}
+
+/** Il drago vola via: le sfide non ancora riuscite falliscono, i Santuari si spengono. */
+function partenzaDrago(ctx: Contesto, d: DragoInPartita): void {
+  d.partito = true;
+  d.santuari = [];
+  for (const g of ctx.stato.giocatori) {
+    for (const s of g.sfide) {
+      if (s.drago === d.id && s.esito === 'inCorso') {
+        s.esito = 'fallita';
+        ctx.eventi.push({ tipo: 'sfidaFallita', giocatore: g.id, drago: d.id });
+      }
+    }
+    g.sfide = g.sfide.filter((s) => s.drago !== d.id);
+  }
+  ctx.eventi.push({ tipo: 'dragoPartito', drago: d.id });
 }
 
 function compareDrago(ctx: Contesto, d: DragoInPartita): void {
@@ -996,6 +1020,9 @@ function compareDrago(ctx: Contesto, d: DragoInPartita): void {
     .map((c) => c.id);
   d.santuari = mescola(ctx.rng, santuari).slice(0, quanti);
   d.comparso = true;
+  for (const g of stato.giocatori) {
+    if (!g.sfideCompletate.includes(d.id)) g.sfide.push({ drago: d.id, tiri: [], esito: 'inCorso', santuario: false, reliquia: false });
+  }
   ctx.eventi.push({ tipo: 'dragoComparso', drago: d.id, santuari: [...d.santuari], reame: d.reame });
   if (d.reame) applicaReame(ctx, d.id);
 }

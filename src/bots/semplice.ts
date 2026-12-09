@@ -1,5 +1,4 @@
-import { arrivoConAggiusto, bonusCreatura, costoFuga, definizioneDrago, definizioneUsabile, ePrimo, prezzoPer, reameAttivo, sogliaCreatura } from '../engine/flusso.ts';
-import { probabilitaSfida } from '../engine/draghi.ts';
+import { arrivoConAggiusto, bonusCreatura, costoFuga, definizioneUsabile, draghiPresenti, ePrimo, prezzoPer, reameAttivo, sogliaCreatura } from '../engine/flusso.ts';
 import { trovaCasella } from '../engine/mappa.ts';
 import type { Azione, Giocatore, StatoPartita, TipoCasella } from '../engine/tipi.ts';
 
@@ -26,16 +25,6 @@ export function azioneBotSemplice(stato: StatoPartita): Azione | null {
       // Se anche il migliore porta su una Sfortuna e può ritirare, ritira.
       if (punteggio < 0 && fase.ritiro) return { tipo: 'ritira', giocatore: g.id };
       return { tipo: 'muovi', giocatore: g.id, aggiusto };
-    }
-    case 'sceltaSantuario': {
-      // Accetta la sfida più facile tra quelle possibili.
-      const tiri = stato.contenuti.regole.draghi.tiriSfida;
-      const migliore = [...fase.draghi].sort((a, b) => {
-        const pa = probabilitaSfida(definizioneDrago(stato, a)!.sfida, tiri);
-        const pb = probabilitaSfida(definizioneDrago(stato, b)!.sfida, tiri);
-        return pb - pa;
-      })[0];
-      return { tipo: 'scegliSfida', giocatore: g.id, drago: migliore ?? null };
     }
     case 'sceltaStatistica': {
       const statistica = (['forza', 'fortuna', 'astuzia'] as const).reduce((a, b) => (g[b] < g[a] ? b : a));
@@ -123,8 +112,14 @@ const VALORE_CASELLA: Partial<Record<TipoCasella, number>> = {
   portale: 1,
   negozio: 1,
   sfortuna: -3,
-  santuario: 2,
 };
+
+/** Un Santuario vale solo se è acceso da un drago presente la cui sfida è ancora buona e senza sosta. */
+function santuarioUtile(stato: StatoPartita, g: Giocatore, id: string): boolean {
+  return draghiPresenti(stato).some(
+    (d) => d.santuari.includes(id) && g.sfide.some((s) => s.drago === d.id && s.esito !== 'fallita' && !s.santuario),
+  );
+}
 
 /** Aggiusto che porta sulla casella migliore; a parità, quello che costa meno. */
 function aggiustoMigliore(stato: StatoPartita, g: Giocatore, valore: number): { aggiusto: number; punteggio: number } {
@@ -138,7 +133,8 @@ function aggiustoMigliore(stato: StatoPartita, g: Giocatore, valore: number): { 
     if (valore + a < 1) continue;
     const arrivo = arrivoConAggiusto(stato, g, valore, a);
     const tipo = trovaCasella(stato.mappa, arrivo.casella)?.tipo ?? 'normale';
-    const p = arrivo.bivio || coperta(arrivo.casella) ? 0 : (VALORE_CASELLA[tipo] ?? 0);
+    const base = tipo === 'santuario' ? (santuarioUtile(stato, g, arrivo.casella) ? 2 : 0) : (VALORE_CASELLA[tipo] ?? 0);
+    const p = arrivo.bivio || coperta(arrivo.casella) ? 0 : base;
     if (p > punteggio) {
       punteggio = p;
       migliore = a;

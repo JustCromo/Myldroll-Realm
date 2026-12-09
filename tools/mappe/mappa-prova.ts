@@ -1,6 +1,6 @@
 /**
  * Genera src/data/mappa-prova.json: anello di 30 caselle diviso nelle 5 aree, con un bivio,
- * una scorciatoia a Leva e due portali. Serve finché non arriva la mappa completa (tappa 8).
+ * una scorciatoia a Leva e due portali. Serve ai test del motore: il gioco usa la mappa generata (src/mapgen).
  * Uso: node tools/mappe/mappa-prova.ts > src/data/mappa-prova.json
  */
 type Casella = {

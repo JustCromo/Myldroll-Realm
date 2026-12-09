@@ -164,7 +164,7 @@ export interface DefinizioneReliquia {
 /** Condizione su un singolo tiro: un intervallo oppure pari/dispari. */
 export type CondizioneTiro = { da: number; a: number } | { parita: 'pari' | 'dispari' };
 
-/** Sfida di un drago, valutata sui tiri di movimento col d12 dopo il Santuario. */
+/** Sfida di un drago, valutata sui tiri di movimento (con qualsiasi dado) mentre il drago è sulla mappa. */
 export type SfidaDrago =
   /** La somma dei tiri tra min e max (compresi). */
   | { tipo: 'somma'; min: number; max: number }
@@ -172,8 +172,8 @@ export type SfidaDrago =
   | { tipo: 'coppia'; primo: CondizioneTiro; secondo: CondizioneTiro }
   /** Due tiri di fila con differenza al massimo `differenza`. */
   | { tipo: 'vicini'; differenza: number }
-  /** Almeno un tiro tra da e a. */
-  | { tipo: 'almenoUno'; da: number; a: number };
+  /** Almeno `volte` tiri tra da e a. */
+  | { tipo: 'almeno'; da: number; a: number; volte: number };
 
 /** Come il Drago del Reame trasforma la mappa fino alla fine. */
 export type TrasformazioneReame =
@@ -239,8 +239,6 @@ export interface DefinizioneDrago {
   id: string;
   /** Statistica che sale di 1 completando la sfida; null = a scelta. */
   statistica: Statistica | null;
-  /** Monete da pagare per iniziare la sfida. */
-  costo: number;
   sfida: SfidaDrago;
   reame: TrasformazioneReame;
 }
@@ -264,7 +262,8 @@ export interface Regole {
     comparsa: number[];
     turniRiferimento: number;
     santuari: { min: number; max: number };
-    tiriSfida: number;
+    /** Turni in cui il drago resta sulla mappa: la sfida vale sui tiri di questi turni. */
+    turniPermanenza: number;
     gloriaSfida: number;
   };
   /** Titoli bonus: quanti per partita e quanta Gloria danno a fine partita. */
@@ -321,8 +320,8 @@ export interface Giocatore {
   eventiRischiosi: number;
   /** Giri completati passando dal Via col bonus (titolo Pellegrino). */
   giri: number;
-  /** Sfida di un drago in corso: i tiri d12 di movimento fatti finora. */
-  sfida: { drago: string; tiri: number[] } | null;
+  /** Sfide dei draghi ora sulla mappa (una per drago, partono per tutti al suo arrivo). */
+  sfide: SfidaInCorso[];
   /** Draghi di cui ha completato la sfida (titolo Devoto). */
   sfideCompletate: string[];
   /** Ritiri del dado già usati in questo giro. */
@@ -336,6 +335,17 @@ export interface Giocatore {
   storia: string[];
   /** True se è tornato indietro oltre il Via: il prossimo passaggio non dà il bonus. */
   viaDaRipassare: boolean;
+}
+
+export interface SfidaInCorso {
+  drago: string;
+  /** Tiri di movimento fatti finora mentre il drago è sulla mappa. */
+  tiri: number[];
+  esito: EsitoSfida;
+  /** Si è fermato su un Santuario acceso da questo drago. */
+  santuario: boolean;
+  /** Reliquia del drago già data (serve sfida riuscita più Santuario). */
+  reliquia: boolean;
 }
 
 export type PremioInSospeso = { tipo: 'statistica' } | { tipo: 'reliquiaDrago'; drago: string };
@@ -355,8 +365,6 @@ export type Fase =
   | { tipo: 'sceltaCreatura'; creatura: string }
   /** Scegliere una reliquia fra quelle pescate (o nessuna). */
   | { tipo: 'sceltaReliquia'; opzioni: string[] }
-  /** Fermo su un Santuario acceso: accettare la sfida di uno dei draghi (o nessuna). */
-  | { tipo: 'sceltaSantuario'; draghi: string[] }
   /** Premio "+1 a scelta" (Drago dell'Ombra). */
   | { tipo: 'sceltaStatistica' }
   | { tipo: 'finita' };
@@ -366,6 +374,8 @@ export interface DragoInPartita {
   /** Turno in cui compare. */
   turno: number;
   comparso: boolean;
+  /** Già volato via (dopo `turniPermanenza` turni). */
+  partito: boolean;
   /** Il terzo: trasforma la mappa. */
   reame: boolean;
   /** Santuari accesi da questo drago. */
@@ -434,7 +444,6 @@ export type Azione =
   | { tipo: 'scegliPortale'; giocatore: string; usa: boolean }
   | { tipo: 'affrontaCreatura'; giocatore: string; scelta: SceltaCreatura }
   | { tipo: 'ritira'; giocatore: string }
-  | { tipo: 'scegliSfida'; giocatore: string; drago: string | null }
   | { tipo: 'scegliStatistica'; giocatore: string; statistica: Statistica }
   /** `reliquia` null = non prenderne nessuna. `scarta` serve solo con le reliquie al massimo. */
   | { tipo: 'scegliReliquia'; giocatore: string; reliquia: string | null; scarta?: string | undefined };
@@ -498,7 +507,7 @@ export type EventoGioco =
       scorciatoie: string[];
     }
   | { tipo: 'santuarioRaggiunto'; giocatore: string; draghi: string[] }
-  | { tipo: 'sfidaIniziata'; giocatore: string; drago: string; costo: number }
+  | { tipo: 'dragoPartito'; drago: string }
   | { tipo: 'sfidaTiro'; giocatore: string; drago: string; tiri: number[]; esito: EsitoSfida }
   | { tipo: 'sfidaRiuscita'; giocatore: string; drago: string }
   | { tipo: 'sfidaFallita'; giocatore: string; drago: string }
@@ -526,7 +535,6 @@ export const CODICI_ERRORE = [
   'nonInVendita',
   'aggiustoNonValido',
   'reliquiaNonValida',
-  'sfidaNonValida',
   'ritiroNonDisponibile',
 ] as const;
 export type CodiceErrore = (typeof CODICI_ERRORE)[number];

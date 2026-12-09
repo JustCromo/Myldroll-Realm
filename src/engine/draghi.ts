@@ -10,8 +10,9 @@ function rispetta(c: CondizioneTiro, tiro: number): boolean {
 }
 
 /**
- * Esito della sfida dopo i tiri fatti finora (d12). Finisce appena l'esito è sicuro:
+ * Esito della sfida dopo i tiri fatti finora. Finisce appena l'esito è sicuro:
  * riuscita al primo momento utile, fallita quando non si può più riuscire.
+ * `facce` è il risultato più alto possibile in un tiro (il dado più grande del gioco).
  */
 export function esitoSfida(sfida: SfidaDrago, tiri: number[], totaleTiri: number, facce = 12): EsitoSfida {
   const rimasti = totaleTiri - tiri.length;
@@ -34,13 +35,15 @@ export function esitoSfida(sfida: SfidaDrago, tiri: number[], totaleTiri: number
       }
       return rimasti <= 0 ? 'fallita' : 'inCorso';
     }
-    case 'almenoUno':
-      if (tiri.some((t) => t >= sfida.da && t <= sfida.a)) return 'riuscita';
-      return rimasti <= 0 ? 'fallita' : 'inCorso';
+    case 'almeno': {
+      const fatti = tiri.filter((t) => t >= sfida.da && t <= sfida.a).length;
+      if (fatti >= sfida.volte) return 'riuscita';
+      return fatti + rimasti < sfida.volte ? 'fallita' : 'inCorso';
+    }
   }
 }
 
-/** Probabilità esatta di riuscire la sfida partendo da `tiri` già fatti (si contano tutti i casi). */
+/** Probabilità esatta di riuscire la sfida tirando sempre lo stesso dado (di base il d12). */
 export function probabilitaSfida(sfida: SfidaDrago, totaleTiri: number, tiri: number[] = [], facce = 12): number {
   const esito = esitoSfida(sfida, tiri, totaleTiri, facce);
   if (esito === 'riuscita') return 1;

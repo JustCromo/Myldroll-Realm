@@ -110,9 +110,9 @@ export function rigaRegistro(e: EventoGioco, stato: StatoPartita): string | null
     case 'trasformazione':
       return formatta(t.trasformazione, { drago: nomeDrago(e.drago) });
     case 'santuarioRaggiunto':
-      return formatta(t.santuarioRaggiunto, { nome });
-    case 'sfidaIniziata':
-      return formatta(t.sfidaIniziata, { nome, drago: nomeDrago(e.drago) });
+      return formatta(t.santuarioRaggiunto, { nome, drago: e.draghi.map(nomeDrago).join(', ') });
+    case 'dragoPartito':
+      return formatta(t.dragoPartito, { drago: nomeDrago(e.drago) });
     case 'sfidaTiro':
       return formatta(t.sfidaTiro, { drago: nomeDrago(e.drago), tiri: e.tiri.join(', ') });
     case 'sfidaRiuscita':

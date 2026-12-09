@@ -224,7 +224,7 @@ const SchemaRegole = z
         comparsa: z.array(Intero(1, 200)).min(1).max(8),
         turniRiferimento: Intero(1, 200),
         santuari: z.object({ min: Intero(1, 20), max: Intero(1, 20) }).strict(),
-        tiriSfida: Intero(1, 6),
+        turniPermanenza: Intero(1, 10),
         gloriaSfida: Intero(0, 20),
       })
       .strict()
@@ -322,7 +322,8 @@ const SchemaReliquie = z
   .min(1)
   .max(200);
 
-const Faccia = Intero(1, 12);
+/** Faccia di un tiro: fino a 100 perché valgono anche i dadi speciali. */
+const Faccia = Intero(1, 100);
 const SchemaCondizione = z.union([
   z.object({ da: Faccia, a: Faccia }).strict().refine((c) => c.da <= c.a, { message: 'intervallo rovesciato' }),
   z.object({ parita: z.enum(['pari', 'dispari']) }).strict(),
@@ -330,13 +331,13 @@ const SchemaCondizione = z.union([
 
 const SchemaSfida = z.discriminatedUnion('tipo', [
   z
-    .object({ tipo: z.literal('somma'), min: Intero(1, 72), max: Intero(1, 72) })
+    .object({ tipo: z.literal('somma'), min: Intero(1, 600), max: Intero(1, 600) })
     .strict()
     .refine((s) => s.min <= s.max, { message: 'somma: min oltre max' }),
   z.object({ tipo: z.literal('coppia'), primo: SchemaCondizione, secondo: SchemaCondizione }).strict(),
   z.object({ tipo: z.literal('vicini'), differenza: Intero(0, 11) }).strict(),
   z
-    .object({ tipo: z.literal('almenoUno'), da: Faccia, a: Faccia })
+    .object({ tipo: z.literal('almeno'), da: Faccia, a: Faccia, volte: Intero(1, 6) })
     .strict()
     .refine((s) => s.da <= s.a, { message: 'intervallo rovesciato' }),
 ]);
@@ -359,7 +360,6 @@ const SchemaDraghi = z
       .object({
         id: SchemaId,
         statistica: z.enum(STATISTICHE).nullable(),
-        costo: Intero(0, 50),
         sfida: SchemaSfida,
         reame: SchemaReame,
       })

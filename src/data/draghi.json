@@ -2,11 +2,10 @@
   {
     "id": "fuoco",
     "statistica": "forza",
-    "costo": 0,
     "sfida": {
       "tipo": "somma",
       "min": 22,
-      "max": 36
+      "max": 600
     },
     "reame": {
       "tipo": "brace",
@@ -17,7 +16,6 @@
   {
     "id": "marea",
     "statistica": "astuzia",
-    "costo": 0,
     "sfida": {
       "tipo": "coppia",
       "primo": {
@@ -26,7 +24,7 @@
       },
       "secondo": {
         "da": 9,
-        "a": 12
+        "a": 100
       }
     },
     "reame": {
@@ -37,7 +35,6 @@
   {
     "id": "tempesta",
     "statistica": "fortuna",
-    "costo": 0,
     "sfida": {
       "tipo": "vicini",
       "differenza": 1
@@ -51,7 +48,6 @@
   {
     "id": "pietra",
     "statistica": "forza",
-    "costo": 0,
     "sfida": {
       "tipo": "somma",
       "min": 18,
@@ -65,7 +61,6 @@
   {
     "id": "gelo",
     "statistica": "astuzia",
-    "costo": 0,
     "sfida": {
       "tipo": "coppia",
       "primo": {
@@ -83,11 +78,11 @@
   {
     "id": "bosco",
     "statistica": "fortuna",
-    "costo": 0,
     "sfida": {
-      "tipo": "almenoUno",
+      "tipo": "almeno",
       "da": 11,
-      "a": 12
+      "a": 100,
+      "volte": 1
     },
     "reame": {
       "tipo": "rigoglio",
@@ -98,11 +93,11 @@
   {
     "id": "oro",
     "statistica": "fortuna",
-    "costo": 5,
     "sfida": {
-      "tipo": "almenoUno",
-      "da": 9,
-      "a": 12
+      "tipo": "almeno",
+      "da": 8,
+      "a": 100,
+      "volte": 2
     },
     "reame": {
       "tipo": "oro",
@@ -113,11 +108,11 @@
   {
     "id": "ombra",
     "statistica": null,
-    "costo": 0,
     "sfida": {
-      "tipo": "almenoUno",
+      "tipo": "almeno",
       "da": 1,
-      "a": 2
+      "a": 2,
+      "volte": 1
     },
     "reame": {
       "tipo": "ombra"

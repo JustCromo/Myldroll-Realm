@@ -91,11 +91,6 @@ export class Regia {
     return g ? { tipo: 'ritira', giocatore: g.id } : null;
   }
 
-  azioneSfida(drago: string | null): Azione | null {
-    const g = this.#umanoIn('sceltaSantuario');
-    return g ? { tipo: 'scegliSfida', giocatore: g.id, drago } : null;
-  }
-
   azioneStatistica(statistica: Statistica): Azione | null {
     const g = this.#umanoIn('sceltaStatistica');
     return g ? { tipo: 'scegliStatistica', giocatore: g.id, statistica } : null;

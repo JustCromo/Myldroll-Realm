@@ -19,6 +19,8 @@ export const urlAvatar = (nome: string) => indirizzo(`avatars/${nome}.png`);
 export const urlCasella = (tipo: string) => indirizzo(`tiles/${tipo}.png`);
 export const urlIcona = (nome: string) => indirizzo(`ui/${nome}.png`);
 export const urlStruttura = (nome: string) => indirizzo(`map/strutture/${nome}.png`);
+export const urlDecorazione = (nome: string) => indirizzo(`map/decorazioni/${nome}.png`);
+export const urlTerreno = (area: string, variante: number) => indirizzo(`map/terreni/${area}_${variante}.png`);
 
 /** Nome del file di un usabile: gli id sono camelCase, i file snake_case (dadoDoppio → dado_doppio). */
 export function fileOggetto(id: string): string {

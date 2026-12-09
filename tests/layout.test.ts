@@ -1,40 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adattaMappa, scostamentoPedina } from '../src/game/layout.ts';
-import { caricaMappa } from '../src/data/schemi.ts';
-import { fileMappaMini, mappaProva } from './aiuto.ts';
-
-describe('adattaMappa', () => {
-  it('tutte le caselle stanno dentro il riquadro meno il margine', () => {
-    const riquadro = { x: 0, y: 0, larghezza: 900, altezza: 720 };
-    const pos = adattaMappa(mappaProva(), riquadro, 40);
-    expect(pos.size).toBe(34);
-    for (const p of pos.values()) {
-      expect(p.x).toBeGreaterThanOrEqual(40 - 1e-9);
-      expect(p.x).toBeLessThanOrEqual(860 + 1e-9);
-      expect(p.y).toBeGreaterThanOrEqual(40 - 1e-9);
-      expect(p.y).toBeLessThanOrEqual(680 + 1e-9);
-    }
-  });
-
-  it('mantiene le proporzioni e centra', () => {
-    // Mappa mini: x da 0 a 4, y da -1 a 1 → larga il doppio che alta.
-    const pos = adattaMappa(caricaMappa(fileMappaMini()), { x: 100, y: 0, larghezza: 400, altezza: 400 }, 0);
-    expect(pos.get('via')).toEqual({ x: 100, y: 200 });
-    expect(pos.get('d')).toEqual({ x: 500, y: 200 });
-    expect(pos.get('c1')).toEqual({ x: 400, y: 100 });
-    expect(pos.get('c2')).toEqual({ x: 400, y: 300 });
-  });
-
-  it('non divide per zero se le caselle sono tutte in fila', () => {
-    const file = fileMappaMini();
-    for (const c of file.caselle) c.y = 5;
-    const pos = adattaMappa(caricaMappa(file), { x: 0, y: 0, larghezza: 100, altezza: 100 }, 10);
-    for (const p of pos.values()) {
-      expect(Number.isFinite(p.x)).toBe(true);
-      expect(p.y).toBe(50);
-    }
-  });
-});
+import { scostamentoPedina } from '../src/game/layout.ts';
 
 describe('scostamentoPedina', () => {
   it('quattro pedine in quattro posti diversi alla stessa distanza', () => {

@@ -1,12 +1,11 @@
 import * as Phaser from 'phaser';
-import { contenutiDelGioco, mappaDiProva } from './data/contenuti.ts';
+import { contenutiDelGioco, mappaGenerata } from './data/contenuti.ts';
 import { nuovaPartita } from './engine/partita.ts';
 import { COLORE_SFONDO } from './game/colori.ts';
 import { creaModulo } from './game/modulo.ts';
 import { ALTEZZA, LARGHEZZA, ScenaPartita, type DatiScenaPartita } from './game/scenaPartita.ts';
 import { ScenaFine } from './game/scenaFine.ts';
 
-const mappa = mappaDiProva();
 const contenuti = contenutiDelGioco();
 const contenitoreModulo = document.querySelector<HTMLElement>('#impostazioni')!;
 const contenitoreGioco = document.querySelector<HTMLElement>('#gioco')!;
@@ -20,6 +19,8 @@ function mostraModulo(): void {
 }
 
 const modulo = creaModulo((impostazioni) => {
+  // La mappa nasce dallo stesso seme della partita: stesso seme, stessa mappa e stessa partita.
+  const { mappa, generata } = mappaGenerata(impostazioni.seme);
   const stato = nuovaPartita(
     { mappa, contenuti, giocatori: impostazioni.giocatori, turniTotali: impostazioni.turniTotali },
     impostazioni.seme,
@@ -27,7 +28,7 @@ const modulo = creaModulo((impostazioni) => {
   contenitoreModulo.hidden = true;
   contenitoreGioco.hidden = false;
 
-  const dati: DatiScenaPartita = { stato, nuovaPartita: mostraModulo, velocita: impostazioni.velocita };
+  const dati: DatiScenaPartita = { stato, generata, nuovaPartita: mostraModulo, velocita: impostazioni.velocita };
   gioco = new Phaser.Game({
     type: Phaser.AUTO,
     parent: contenitoreGioco,

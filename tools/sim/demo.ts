@@ -2,13 +2,13 @@
  * Demo da terminale: fa giocare una partita completa ai bot e stampa il riassunto.
  * Uso: npm run demo -- [seme] [turni]
  */
-import { contenutiDelGioco, mappaDiProva } from '../../src/data/contenuti.ts';
+import { contenutiDelGioco, mappaGenerata } from '../../src/data/contenuti.ts';
 import { applicaAzione, nuovaPartita } from '../../src/engine/partita.ts';
 import { azioneBotSemplice } from '../../src/bots/semplice.ts';
 
 const seme = Number(process.argv[2] ?? 42);
 const turni = Number(process.argv[3] ?? 30);
-const mappa = mappaDiProva();
+const { mappa } = mappaGenerata(seme);
 const contenuti = contenutiDelGioco();
 
 let stato = nuovaPartita(

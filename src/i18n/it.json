@@ -14,7 +14,6 @@
     "nonInVendita": "Questo oggetto non è in vendita qui.",
     "aggiustoNonValido": "Aggiusto non valido.",
     "reliquiaNonValida": "Scelta della reliquia non valida.",
-    "sfidaNonValida": "Non puoi iniziare questa sfida.",
     "ritiroNonDisponibile": "Non puoi ritirare il dado."
   },
   "impostazioni": {
@@ -69,7 +68,8 @@
     "statistiche": "Forza {forza} · Fortuna {fortuna} · Astuzia {astuzia} · Reliquie {reliquie}",
     "sceltaBersaglio": "{nome}, con chi scambi posto?",
     "annulla": "Annulla",
-    "scheda": "Clicca un giocatore per la sua scheda e lo zaino"
+    "scheda": "Clicca un giocatore per la sua scheda e lo zaino",
+    "centra": "Centra"
   },
   "caselle": {
     "normale": "Normale",
@@ -148,8 +148,7 @@
     "dragoComparso": "Compare il {drago}",
     "dragoComparsoReame": "Compare il {drago}, Drago del Reame",
     "trasformazione": "Il {drago} trasforma la mappa",
-    "santuarioRaggiunto": "{nome} è su un Santuario acceso",
-    "sfidaIniziata": "{nome} inizia la sfida del {drago}",
+    "santuarioRaggiunto": "{nome} si ferma su un Santuario del {drago}",
     "sfidaTiro": "Sfida del {drago}: tiri {tiri}",
     "sfidaRiuscita": "{nome} completa la sfida del {drago}!",
     "sfidaFallita": "{nome} fallisce la sfida del {drago}",
@@ -159,7 +158,8 @@
     "bonusMovimento": "Presagio: {valore} passi",
     "aiutoRimontaMonete": "Aiuto per chi è indietro: +{valore} Monete a {nome}",
     "aiutoRimontaSfortuna": "Aiuto per chi è indietro: +{valore} al tiro della Sfortuna di {nome}",
-    "titoloAssegnato": "Titolo {titolo} a {nomi} (+{gloria} Gloria)"
+    "titoloAssegnato": "Titolo {titolo} a {nomi} (+{gloria} Gloria)",
+    "dragoPartito": "Il {drago} vola via"
   },
   "evento": {
     "sicura": "Sicura",
@@ -345,7 +345,8 @@
     "prendi": "Prendi",
     "lascia": "Lascia {reliquia}",
     "nessuna": "Non prendo niente",
-    "rara": "Rara"
+    "rara": "Rara",
+    "delDrago": "Reliquia del {drago}"
   },
   "effettiReliquia": {
     "bonusTiro": "+{valore} ai tiri {contesto}",
@@ -422,18 +423,36 @@
     "coppaDiCristallo": "Coppa di cristallo",
     "astrolabio": "Astrolabio",
     "occhioDiPietra": "Occhio di pietra",
-    "forzierePiccolo": "Forziere piccolo"
+    "forzierePiccolo": "Forziere piccolo",
+    "scagliaDiFuoco": "Scaglia di fuoco",
+    "cuoreDiBrace": "Cuore di brace",
+    "perlaDiMarea": "Perla di marea",
+    "conchigliaDelleMaree": "Conchiglia delle maree",
+    "piumaDiTempesta": "Piuma di tempesta",
+    "occhioDelCiclone": "Occhio del ciclone",
+    "scudoDiPietra": "Scudo di pietra",
+    "cuoreDiGranito": "Cuore di granito",
+    "lacrimaDiGhiaccio": "Lacrima di ghiaccio",
+    "cristalloDiGelo": "Cristallo di gelo",
+    "semeAntico": "Seme antico",
+    "coronaDiRami": "Corona di rami",
+    "zannaDOro": "Zanna d'oro",
+    "coronaDOro": "Corona d'oro",
+    "velloDOmbra": "Vello d'ombra",
+    "occhioDOmbra": "Occhio d'ombra"
   },
   "sfide": {
-    "prefisso": "Nei prossimi {tiri} tiri col d12: {testo}",
+    "prefisso": "Nei {tiri} turni in cui resta, con qualsiasi dado: {testo}",
     "sommaAlmeno": "somma almeno {min}",
     "sommaTra": "somma tra {min} e {max}",
     "coppia": "un {primo} seguito subito da un {secondo}",
     "vicini": "due tiri di fila con differenza al massimo {differenza}",
-    "almenoUno": "esce almeno un {condizione}",
     "intervallo": "{da}-{a}",
     "pari": "numero pari",
-    "dispari": "numero dispari"
+    "dispari": "numero dispari",
+    "almeno": "esce almeno un {condizione}",
+    "almenoVolte": "escono almeno {volte} tiri da {condizione}",
+    "oPiu": "{da} o più"
   },
   "draghi": {
     "fuoco": {
@@ -478,18 +497,17 @@
     "attivi": "Draghi",
     "reame": "Reame",
     "nessuno": "Ancora nessun drago",
-    "titoloSantuario": "Un Santuario acceso",
-    "testoSantuario": "Puoi iniziare la sfida di un drago. Valgono i prossimi {tiri} tiri di movimento col d12 (non i dadi speciali).",
     "probabilita": "Riuscita circa {percentuale}%",
-    "premio": "Premio: +{gloria} Gloria, +1 {statistica} e una reliquia del drago",
+    "premio": "Premio: +{gloria} Gloria e +1 {statistica}. Fermati su un suo Santuario mentre è qui per avere anche una sua reliquia.",
     "aScelta": "a scelta",
-    "costo": "Costa {monete} Monete",
-    "rifiuta": "Non ora",
-    "sfidaInCorso": "Sfida {drago}: {fatti}/{totale}",
+    "sfidaInCorso": "{drago} {fatti}/{totale}",
     "sceltaStatistica": "Scegli la statistica da aumentare",
     "ritira": "Ritira",
     "segnoRitiro": "(puoi ritirare)",
-    "accettaBreve": "Accetta la sfida"
+    "resta": "ancora {n} turni",
+    "restaUno": "ultimo turno",
+    "parte": "Il {drago} vola via!",
+    "sfidaPerTutti": "Sfida per tutti"
   },
   "presagi": {
     "lunaPiena": {
@@ -599,7 +617,7 @@
     "spese": "Monete spese: {n}",
     "rischi": "Strade rischiose: {n}",
     "sfide": "Sfide dei draghi: {n}{draghi}",
-    "sfidaInCorso": "Sfida del {drago} in corso: {fatti}/{totale} tiri ({tiri})",
+    "sfidaInCorso": "Sfida del {drago}: {fatti}/{totale} tiri ({tiri})",
     "titoli": "TITOLI IN PALIO (+{gloria} GLORIA A FINE PARTITA)",
     "titoloStato": "Tu: {mio} · In testa: {chi}",
     "oggetti": "OGGETTI ({n}/{max})",
@@ -609,6 +627,9 @@
     "usa": "Usa",
     "delDrago": "Reliquia del {drago}",
     "apriZaino": "Zaino",
-    "apriScheda": "Scheda"
+    "apriScheda": "Scheda",
+    "sfidaRiuscita": " · riuscita",
+    "sfidaFallita": " · fallita",
+    "sfidaSantuario": "Santuario raggiunto"
   }
 }

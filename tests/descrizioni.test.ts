@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contenutiDelGioco } from '../src/data/contenuti.ts';
-import { descriviEffetti, descriviEffetto, nomeUsabile, testiEvento } from '../src/game/descrizioni.ts';
+import { descriviEffetti, descriviEffetto, nomeDragoBreve, nomeUsabile, testiEvento } from '../src/game/descrizioni.ts';
 import { rigaRegistro } from '../src/game/registro.ts';
 import { testi } from '../src/i18n/testi.ts';
 import type { EventoGioco } from '../src/engine/tipi.ts';
@@ -17,6 +17,21 @@ describe('descrizioni degli effetti', () => {
     expect(descriviEffetto({ tipo: 'usabile', rarita: 'raro' })).toBe('un usabile raro');
     expect(descriviEffetto({ tipo: 'nulla' })).toBe('nessun effetto');
     expect(descriviEffetti([{ tipo: 'monete', valore: 2 }, { tipo: 'avanza', passi: 3 }])).toBe('+2 Monete, avanti di 3');
+  });
+
+  it('ogni reliquia, creatura e drago ha il suo nome (anche le reliquie dei draghi)', () => {
+    const c = contenutiDelGioco();
+    for (const r of c.reliquie) expect(testi.nomiReliquie, r.id).toHaveProperty(r.id);
+    for (const x of c.creature) expect(testi.nomiCreature, x.id).toHaveProperty(x.id);
+    for (const d of c.draghi) expect(testi.draghi, d.id).toHaveProperty(d.id);
+  });
+
+  it('nome breve dei draghi', () => {
+    expect(nomeDragoBreve('ombra')).toBe('Ombra');
+    expect(nomeDragoBreve('oro')).toBe('Oro');
+    expect(nomeDragoBreve('fuoco')).toBe('Fuoco');
+    expect(nomeDragoBreve('marea')).toBe('Marea');
+    expect(nomeDragoBreve('sconosciuto')).toBe('sconosciuto');
   });
 
   it('ogni evento del gioco ha titolo, testo e scelte', () => {
