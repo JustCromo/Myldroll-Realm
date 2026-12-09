@@ -7,5 +7,58 @@
     "faseSbagliata": "Ora non puoi farlo.",
     "sceltaNonValida": "Scegli una delle strade disponibili."
   },
-  "inCostruzione": "In costruzione: il motore di gioco è pronto, la grafica arriva nella prossima tappa."
+  "impostazioni": {
+    "titolo": "Nuova partita",
+    "posto": "Posto {n}",
+    "umano": "Giocatore",
+    "bot": "Bot",
+    "nomePredefinitoUmano": "Giocatore {n}",
+    "nomePredefinitoBot": "Bot {n}",
+    "nome": "Nome",
+    "turni": "Turni a testa",
+    "seme": "Seme (facoltativo)",
+    "semeAiuto": "Lascialo vuoto per una partita casuale. Con lo stesso seme la partita si ripete uguale.",
+    "inizia": "Inizia",
+    "errori": {
+      "turniNonValidi": "I turni devono essere un numero intero da 1 a 200.",
+      "semeNonValido": "Il seme deve essere un numero intero da 0 a 4294967295.",
+      "tipoNonValido": "Ogni posto deve essere Giocatore o Bot."
+    }
+  },
+  "partita": {
+    "turno": "Turno {turno} / {totale}",
+    "toccaA": "Tocca a {nome}",
+    "toccaABot": "Tocca a {nome} (bot)",
+    "tira": "Tira il dado",
+    "tiraAiuto": "Spazio o Invio",
+    "risultato": "{nome} ha tirato {valore}",
+    "sceltaBivio": "{nome}, scegli la strada",
+    "strada": "Strada {lettera}",
+    "gloria": "Gloria {valore}",
+    "caselle": "Caselle {valore}",
+    "segnaBot": "bot",
+    "legenda": "Caselle"
+  },
+  "caselle": {
+    "normale": "Normale",
+    "fortuna": "Fortuna",
+    "sfortuna": "Sfortuna",
+    "evento": "Evento",
+    "creatura": "Creatura",
+    "negozio": "Negozio",
+    "bivio": "Bivio",
+    "leva": "Leva",
+    "portale": "Portale",
+    "santuario": "Santuario",
+    "via": "Via"
+  },
+  "fine": {
+    "titolo": "Fine della partita",
+    "vince": "Vince {nomi}",
+    "pareggio": "Pari merito: {nomi}",
+    "riga": "{posto}°  {nome}",
+    "seme": "Seme della partita: {seme}",
+    "nuova": "Nuova partita"
+  },
+  "inCaricamento": "Caricamento…"
 }

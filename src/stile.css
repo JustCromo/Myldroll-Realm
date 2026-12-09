@@ -1,0 +1,18 @@
+/* Stile provvisorio: la palette definitiva si sceglie nella tappa 9. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #1f2b33; color: #f2efe6; font-family: sans-serif; }
+#gioco { width: 100vw; height: 100vh; }
+#gioco[hidden], #impostazioni[hidden] { display: none; }
+#impostazioni { display: flex; justify-content: center; padding: 20px 16px; }
+.modulo { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 8px; }
+.modulo h1 { margin: 0; font-size: 30px; text-align: center; }
+.modulo h2 { margin: 0 0 4px; font-size: 20px; font-weight: normal; text-align: center; color: #8c9aa5; }
+.posto { display: grid; grid-template-columns: 130px 1fr; gap: 8px; border: 1px solid #3b5266; border-radius: 8px; padding: 4px 12px 10px; margin: 0; }
+.posto legend { padding: 0 4px; color: #8c9aa5; font-size: 14px; }
+.modulo label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.modulo input, .modulo select { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid #3b5266; background: #16202a; color: inherit; }
+.modulo label input { width: 160px; }
+.modulo small { color: #8c9aa5; }
+.modulo button { font: inherit; font-size: 20px; padding: 10px; border-radius: 8px; border: 2px solid #8fb3d1; background: #3b5266; color: inherit; cursor: pointer; }
+.modulo button:hover { background: #4f6c86; }
+.errore { color: #ff8a80; min-height: 1.2em; margin: 0; }

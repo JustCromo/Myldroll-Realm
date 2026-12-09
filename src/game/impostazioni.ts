@@ -1,0 +1,60 @@
+import { MAX_GIOCATORI } from '../engine/partita.ts';
+import type { TipoGiocatore } from '../engine/tipi.ts';
+
+/** Valori grezzi del modulo "Nuova partita", così come arrivano dal DOM. */
+export interface ValoriModulo {
+  posti: { tipo: string; nome: string }[];
+  turni: string;
+  seme: string;
+}
+
+export type ErroreImpostazioni = 'turniNonValidi' | 'semeNonValido' | 'tipoNonValido';
+
+export type EsitoImpostazioni =
+  | {
+      ok: true;
+      giocatori: { nome: string; tipo: TipoGiocatore }[];
+      turniTotali: number;
+      seme: number;
+    }
+  | { ok: false; errore: ErroreImpostazioni };
+
+export const MAX_NOME = 20;
+export const MAX_TURNI = 200;
+const MAX_SEME = 0xffffffff;
+
+/**
+ * Controlla i valori del modulo. I posti sono sempre 4: ognuno è un giocatore o un bot.
+ * Nome vuoto = nome predefinito. Seme vuoto = `semeCasuale()`.
+ */
+export function leggiImpostazioni(
+  valori: ValoriModulo,
+  nomePredefinito: (tipo: TipoGiocatore, posto: number) => string,
+  semeCasuale: () => number,
+): EsitoImpostazioni {
+  if (valori.posti.length !== MAX_GIOCATORI) return { ok: false, errore: 'tipoNonValido' };
+
+  const giocatori: { nome: string; tipo: TipoGiocatore }[] = [];
+  for (const [i, posto] of valori.posti.entries()) {
+    if (posto.tipo !== 'umano' && posto.tipo !== 'bot') return { ok: false, errore: 'tipoNonValido' };
+    const nome = [...posto.nome.trim()].slice(0, MAX_NOME).join('').trim();
+    giocatori.push({ tipo: posto.tipo, nome: nome || nomePredefinito(posto.tipo, i + 1) });
+  }
+
+  const testoTurni = valori.turni.trim();
+  if (!/^\d{1,3}$/.test(testoTurni)) return { ok: false, errore: 'turniNonValidi' };
+  const turniTotali = Number(testoTurni);
+  if (turniTotali < 1 || turniTotali > MAX_TURNI) return { ok: false, errore: 'turniNonValidi' };
+
+  const testoSeme = valori.seme.trim();
+  let seme: number;
+  if (testoSeme === '') {
+    seme = semeCasuale() >>> 0;
+  } else {
+    if (!/^\d{1,10}$/.test(testoSeme)) return { ok: false, errore: 'semeNonValido' };
+    seme = Number(testoSeme);
+    if (seme > MAX_SEME) return { ok: false, errore: 'semeNonValido' };
+  }
+
+  return { ok: true, giocatori, turniTotali, seme };
+}

@@ -12,3 +12,4 @@ export {
   MAX_GIOCATORI,
   type ConfigPartita,
 } from './partita.ts';
+export { classifica, vincitori, type RigaClassifica } from './classifica.ts';

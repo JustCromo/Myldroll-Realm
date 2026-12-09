@@ -55,6 +55,7 @@ export function nuovaPartita(config: ConfigPartita, seme: number): StatoPartita 
 
   return {
     versione: 1,
+    semeIniziale: seme >>> 0,
     seme: seme >>> 0,
     mappa: structuredClone(config.mappa),
     giocatori: giocatori.data.map((g, i) => ({
@@ -62,6 +63,8 @@ export function nuovaPartita(config: ConfigPartita, seme: number): StatoPartita 
       nome: g.nome,
       tipo: g.tipo,
       posizione: config.mappa.partenza,
+      gloria: 0,
+      casellePercorse: 0,
     })),
     turno: 1,
     turniTotali: turni.data,
@@ -145,6 +148,7 @@ function muovi(
     }
     eventi.push({ tipo: 'passo', giocatore: giocatore.id, da: corrente.id, a: prossima });
     giocatore.posizione = prossima;
+    giocatore.casellePercorse++;
     rimanenti--;
   }
   eventi.push({ tipo: 'fermato', giocatore: giocatore.id, casella: giocatore.posizione });

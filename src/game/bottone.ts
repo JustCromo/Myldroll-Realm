@@ -1,0 +1,49 @@
+import * as Phaser from 'phaser';
+import { COLORE_TESTO } from './colori.ts';
+
+const SFONDO = 0x3b5266;
+const SFONDO_SOPRA = 0x4f6c86;
+
+/** Bottone semplice: rettangolo + testo, cliccabile solo quando è attivo. */
+export class Bottone {
+  readonly contenitore: Phaser.GameObjects.Container;
+  #sfondo: Phaser.GameObjects.Rectangle;
+  #attivo = true;
+
+  constructor(
+    scena: Phaser.Scene,
+    x: number,
+    y: number,
+    larghezza: number,
+    testo: string,
+    alClic: () => void,
+    altezza = 44,
+  ) {
+    this.#sfondo = scena.add.rectangle(0, 0, larghezza, altezza, SFONDO).setStrokeStyle(2, 0x8fb3d1);
+    const etichetta = scena.add
+      .text(0, 0, testo, { fontFamily: 'sans-serif', fontSize: '18px', color: COLORE_TESTO })
+      .setOrigin(0.5);
+    this.contenitore = scena.add.container(x, y, [this.#sfondo, etichetta]);
+
+    this.#sfondo.setInteractive({ useHandCursor: true });
+    this.#sfondo.on('pointerover', () => this.#attivo && this.#sfondo.setFillStyle(SFONDO_SOPRA));
+    this.#sfondo.on('pointerout', () => this.#sfondo.setFillStyle(SFONDO));
+    this.#sfondo.on('pointerup', () => {
+      if (this.#attivo) alClic();
+    });
+  }
+
+  get attivo(): boolean {
+    return this.#attivo;
+  }
+
+  set attivo(valore: boolean) {
+    this.#attivo = valore;
+    this.contenitore.setAlpha(valore ? 1 : 0.35);
+    if (!valore) this.#sfondo.setFillStyle(SFONDO);
+  }
+
+  distruggi(): void {
+    this.contenitore.destroy();
+  }
+}

@@ -44,6 +44,10 @@ export interface Giocatore {
   tipo: TipoGiocatore;
   /** Id della casella su cui si trova. */
   posizione: string;
+  /** Punti vittoria. */
+  gloria: number;
+  /** Caselle percorse in tutta la partita (servirà per il titolo Viaggiatore). */
+  casellePercorse: number;
 }
 
 export type Fase =
@@ -53,7 +57,9 @@ export type Fase =
 
 export interface StatoPartita {
   versione: 1;
-  /** Stato del generatore casuale. */
+  /** Seme con cui è iniziata la partita: con questo la si può rigiocare identica. */
+  semeIniziale: number;
+  /** Stato attuale del generatore casuale (cambia a ogni tiro). */
   seme: number;
   mappa: Mappa;
   giocatori: Giocatore[];

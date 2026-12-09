@@ -36,6 +36,7 @@ describe('nuovaPartita', () => {
     expect(s.giocatori.every((g) => g.posizione === 'via')).toBe(true);
     expect(s.turno).toBe(1);
     expect(s.turniTotali).toBe(30);
+    expect(s.semeIniziale).toBe(1);
     expect(s.fase).toEqual({ tipo: 'attesaTiro' });
     expect(giocatoreAttivo(s)?.id).toBe('g1');
   });
@@ -113,6 +114,14 @@ describe('tiro e movimento', () => {
     ok(applicaAzione(s, { tipo: 'tira', giocatore: 'g1' }));
     applicaAzione(s, { tipo: 'tira', giocatore: 'g2' });
     expect(s).toEqual(copia);
+  });
+
+  it('il seme iniziale resta quello di partenza anche dopo i tiri', () => {
+    const { stato } = giocaTutta(partitaDiProva(42, 3, 2));
+    expect(stato.semeIniziale).toBe(42);
+    expect(stato.seme).not.toBe(42);
+    const rigiocata = giocaTutta(partitaDiProva(stato.semeIniziale, 3, 2));
+    expect(rigiocata.stato).toEqual(stato);
   });
 
   it('con lo stesso seme la partita si ripete identica', () => {
@@ -244,5 +253,19 @@ describe('fine partita', () => {
       const { stato } = giocaTutta(partitaDiProva(seme, 30, 4));
       expect(stato.fase.tipo).toBe('finita');
     }
+  });
+});
+
+describe('contatori del giocatore', () => {
+  it('si parte con 0 Gloria e 0 caselle; le caselle percorse contano ogni passo', () => {
+    let stato = partitaDiProva(31, 4, 3);
+    expect(stato.giocatori.every((g) => g.gloria === 0 && g.casellePercorse === 0)).toBe(true);
+    const passi = new Map<string, number>();
+    while (stato.fase.tipo !== 'finita') {
+      const r = ok(applicaAzione(stato, azioneBotSemplice(stato)));
+      for (const e of r.eventi) if (e.tipo === 'passo') passi.set(e.giocatore, (passi.get(e.giocatore) ?? 0) + 1);
+      stato = r.stato;
+    }
+    for (const g of stato.giocatori) expect(g.casellePercorse).toBe(passi.get(g.id));
   });
 });

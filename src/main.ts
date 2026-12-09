@@ -1,11 +1,54 @@
-import { testi } from './i18n/testi.ts';
+import * as Phaser from 'phaser';
+import datiMappa from './data/mappa-prova.json';
+import { caricaMappa } from './data/schemi.ts';
+import { nuovaPartita } from './engine/partita.ts';
+import { COLORE_SFONDO } from './game/colori.ts';
+import { creaModulo } from './game/modulo.ts';
+import { ALTEZZA, LARGHEZZA, ScenaPartita, type DatiScenaPartita } from './game/scenaPartita.ts';
+import { ScenaFine } from './game/scenaFine.ts';
 
-// Segnaposto: la scena Phaser arriva nella tappa 2.
-const radice = document.querySelector<HTMLElement>('#gioco');
-if (radice) {
-  const titolo = document.createElement('h1');
-  titolo.textContent = testi.titolo;
-  const nota = document.createElement('p');
-  nota.textContent = testi.inCostruzione;
-  radice.append(titolo, nota);
+const mappa = caricaMappa(datiMappa);
+const contenitoreModulo = document.querySelector<HTMLElement>('#impostazioni')!;
+const contenitoreGioco = document.querySelector<HTMLElement>('#gioco')!;
+let gioco: Phaser.Game | null = null;
+
+function mostraModulo(): void {
+  gioco?.destroy(true);
+  gioco = null;
+  contenitoreGioco.hidden = true;
+  contenitoreModulo.hidden = false;
+}
+
+const modulo = creaModulo((impostazioni) => {
+  const stato = nuovaPartita(
+    { mappa, giocatori: impostazioni.giocatori, turniTotali: impostazioni.turniTotali },
+    impostazioni.seme,
+  );
+  contenitoreModulo.hidden = true;
+  contenitoreGioco.hidden = false;
+
+  const dati: DatiScenaPartita = { stato, nuovaPartita: mostraModulo };
+  gioco = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: contenitoreGioco,
+    width: LARGHEZZA,
+    height: ALTEZZA,
+    backgroundColor: COLORE_SFONDO,
+    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    scene: [],
+  });
+  gioco.scene.add('Partita', ScenaPartita, true, dati);
+  gioco.scene.add('Fine', ScenaFine, false);
+});
+contenitoreModulo.append(modulo);
+mostraModulo();
+
+// Solo in sviluppo: accesso in lettura per la prova automatica nel browser (tools/prova-browser.ts).
+if (import.meta.env.DEV) {
+  Object.assign(window, {
+    __myldroll: {
+      scenaAttiva: () => gioco?.scene.getScenes(true)[0]?.scene.key ?? null,
+      stato: () => (gioco?.scene.getScene('Partita') as ScenaPartita | null)?.copiaStato ?? null,
+    },
+  });
 }
