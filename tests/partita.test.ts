@@ -295,7 +295,12 @@ describe('contatori del giocatore', () => {
     const passi = new Map<string, number>();
     while (stato.fase.tipo !== 'finita') {
       const r = ok(applicaAzione(stato, azioneBotSemplice(stato)));
-      for (const e of r.eventi) if (e.tipo === 'passo') passi.set(e.giocatore, (passi.get(e.giocatore) ?? 0) + 1);
+      // Contano solo i passi in avanti (lungo una strada o una scorciatoia), non quelli all'indietro.
+      const avanti = (da: string, a: string) =>
+        stato.mappa.caselle[da]!.successivi.includes(a) || stato.mappa.scorciatoie.some((s) => s.da === da && s.verso === a);
+      for (const e of r.eventi) {
+        if (e.tipo === 'passo' && avanti(e.da, e.a)) passi.set(e.giocatore, (passi.get(e.giocatore) ?? 0) + 1);
+      }
       stato = r.stato;
     }
     for (const g of stato.giocatori) expect(g.casellePercorse).toBe(passi.get(g.id));

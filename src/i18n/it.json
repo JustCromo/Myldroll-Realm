@@ -13,7 +13,9 @@
     "inventarioPieno": "Hai già il numero massimo di oggetti.",
     "nonInVendita": "Questo oggetto non è in vendita qui.",
     "aggiustoNonValido": "Aggiusto non valido.",
-    "reliquiaNonValida": "Scelta della reliquia non valida."
+    "reliquiaNonValida": "Scelta della reliquia non valida.",
+    "sfidaNonValida": "Non puoi iniziare questa sfida.",
+    "ritiroNonDisponibile": "Non puoi ritirare il dado."
   },
   "impostazioni": {
     "titolo": "Nuova partita",
@@ -138,7 +140,19 @@
     "reliquiaOttenuta": "{nome} prende la reliquia {reliquia}",
     "reliquiaScartata": "{nome} lascia la reliquia {reliquia}",
     "reliquiaRifiutata": "{nome} non prende reliquie",
-    "reliquiaAttivata": "Reliquia di {nome}: {reliquia}"
+    "reliquiaAttivata": "Reliquia di {nome}: {reliquia}",
+    "dadoRitirato": "{nome} ritira il dado",
+    "dragoComparso": "Compare il {drago}",
+    "dragoComparsoReame": "Compare il {drago}, Drago del Reame",
+    "trasformazione": "Il {drago} trasforma la mappa",
+    "santuarioRaggiunto": "{nome} è su un Santuario acceso",
+    "sfidaIniziata": "{nome} inizia la sfida del {drago}",
+    "sfidaTiro": "Sfida del {drago}: tiri {tiri}",
+    "sfidaRiuscita": "{nome} completa la sfida del {drago}!",
+    "sfidaFallita": "{nome} fallisce la sfida del {drago}",
+    "vento": "Il vento sposta {nome} di {passi}",
+    "scivolata": "{nome} scivola sul ghiaccio",
+    "braceBrucia": "La brace brucia le Monete di {nome}"
   },
   "evento": {
     "sicura": "Sicura",
@@ -335,7 +349,8 @@
     "moneteCreatura": "+{valore} Monete per ogni creatura battuta",
     "moneteVia": "+{valore} Monete quando passi dal Via",
     "scontoNegozio": "Al Negozio tutto costa {valore} in meno (minimo 1)",
-    "scontoFuga": "Scappare dalle creature costa {valore} Monete in meno"
+    "scontoFuga": "Scappare dalle creature costa {valore} Monete in meno",
+    "ritiro": "Puoi ritirare il dado di movimento {volte} volta per giro"
   },
   "contestiBonus": {
     "creatura": "contro le creature",
@@ -401,5 +416,72 @@
     "astrolabio": "Astrolabio",
     "occhioDiPietra": "Occhio di pietra",
     "forzierePiccolo": "Forziere piccolo"
+  },
+  "sfide": {
+    "prefisso": "Nei prossimi {tiri} tiri col d12: {testo}",
+    "sommaAlmeno": "somma almeno {min}",
+    "sommaTra": "somma tra {min} e {max}",
+    "coppia": "un {primo} seguito subito da un {secondo}",
+    "vicini": "due tiri di fila con differenza al massimo {differenza}",
+    "almenoUno": "esce almeno un {condizione}",
+    "intervallo": "{da}-{a}",
+    "pari": "numero pari",
+    "dispari": "numero dispari"
+  },
+  "draghi": {
+    "fuoco": {
+      "nome": "Drago di Fuoco",
+      "reame": "Alcune caselle diventano Brace (Sfortuna) e ogni Sfortuna brucia anche 2 Monete."
+    },
+    "marea": {
+      "nome": "Drago della Marea",
+      "reame": "Alcuni bivi si chiudono nei turni pari: resta solo la prima strada."
+    },
+    "tempesta": {
+      "nome": "Drago della Tempesta",
+      "reame": "A ogni nuovo turno il vento sposta tutti di 2 caselle avanti o indietro. Compaiono nuovi portali."
+    },
+    "pietra": {
+      "nome": "Drago di Pietra",
+      "reame": "Si aprono tutte le scorciatoie, ma alcune strade crollano."
+    },
+    "gelo": {
+      "nome": "Drago del Gelo",
+      "reame": "Alcune caselle sono ghiacciate: fermandoti ci scivoli sopra di una casella in più."
+    },
+    "bosco": {
+      "nome": "Drago del Bosco",
+      "reame": "Le caselle Fortuna ricrescono e sono più generose (+2 al tiro)."
+    },
+    "oro": {
+      "nome": "Drago d'Oro",
+      "reame": "Le Monete delle caselle raddoppiano, ma al Negozio tutto costa il 50% in più."
+    },
+    "ombra": {
+      "nome": "Drago dell'Ombra",
+      "reame": "Le caselle sono coperte: scopri cosa sono solo quando qualcuno ci arriva."
+    }
+  },
+  "drago": {
+    "compare": "Compare il {drago}!",
+    "compareReame": "Compare il {drago}, Drago del Reame!",
+    "trasforma": "La mappa cambia: {testo}",
+    "santuari": "Si accendono {n} Santuari",
+    "prossimo": "Prossimo drago al turno {turno}",
+    "attivi": "Draghi",
+    "reame": "Reame",
+    "nessuno": "Ancora nessun drago",
+    "titoloSantuario": "Un Santuario acceso",
+    "testoSantuario": "Puoi iniziare la sfida di un drago. Valgono i prossimi {tiri} tiri di movimento col d12 (non i dadi speciali).",
+    "probabilita": "Riuscita circa {percentuale}%",
+    "premio": "Premio: +{gloria} Gloria, +1 {statistica} e una reliquia del drago",
+    "aScelta": "a scelta",
+    "costo": "Costa {monete} Monete",
+    "rifiuta": "Non ora",
+    "sfidaInCorso": "Sfida {drago}: {fatti}/{totale}",
+    "sceltaStatistica": "Scegli la statistica da aumentare",
+    "ritira": "Ritira",
+    "segnoRitiro": "(puoi ritirare)",
+    "accettaBreve": "Accetta la sfida"
   }
 }

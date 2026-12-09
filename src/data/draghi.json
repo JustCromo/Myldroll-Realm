@@ -1,0 +1,126 @@
+[
+  {
+    "id": "fuoco",
+    "statistica": "forza",
+    "costo": 0,
+    "sfida": {
+      "tipo": "somma",
+      "min": 22,
+      "max": 36
+    },
+    "reame": {
+      "tipo": "brace",
+      "caselle": 4,
+      "moneteBruciate": 2
+    }
+  },
+  {
+    "id": "marea",
+    "statistica": "astuzia",
+    "costo": 0,
+    "sfida": {
+      "tipo": "coppia",
+      "primo": {
+        "da": 1,
+        "a": 6
+      },
+      "secondo": {
+        "da": 9,
+        "a": 12
+      }
+    },
+    "reame": {
+      "tipo": "maree",
+      "bivi": 3
+    }
+  },
+  {
+    "id": "tempesta",
+    "statistica": "fortuna",
+    "costo": 0,
+    "sfida": {
+      "tipo": "vicini",
+      "differenza": 1
+    },
+    "reame": {
+      "tipo": "vento",
+      "passi": 2,
+      "portali": 3
+    }
+  },
+  {
+    "id": "pietra",
+    "statistica": "forza",
+    "costo": 0,
+    "sfida": {
+      "tipo": "somma",
+      "min": 18,
+      "max": 22
+    },
+    "reame": {
+      "tipo": "frana",
+      "crolli": 2
+    }
+  },
+  {
+    "id": "gelo",
+    "statistica": "astuzia",
+    "costo": 0,
+    "sfida": {
+      "tipo": "coppia",
+      "primo": {
+        "parita": "dispari"
+      },
+      "secondo": {
+        "parita": "dispari"
+      }
+    },
+    "reame": {
+      "tipo": "ghiaccio",
+      "caselle": 5
+    }
+  },
+  {
+    "id": "bosco",
+    "statistica": "fortuna",
+    "costo": 0,
+    "sfida": {
+      "tipo": "almenoUno",
+      "da": 11,
+      "a": 12
+    },
+    "reame": {
+      "tipo": "rigoglio",
+      "caselle": 4,
+      "bonus": 2
+    }
+  },
+  {
+    "id": "oro",
+    "statistica": "fortuna",
+    "costo": 5,
+    "sfida": {
+      "tipo": "almenoUno",
+      "da": 9,
+      "a": 12
+    },
+    "reame": {
+      "tipo": "oro",
+      "moltiplicatore": 2,
+      "rincaro": 50
+    }
+  },
+  {
+    "id": "ombra",
+    "statistica": null,
+    "costo": 0,
+    "sfida": {
+      "tipo": "almenoUno",
+      "da": 1,
+      "a": 2
+    },
+    "reame": {
+      "tipo": "ombra"
+    }
+  }
+]

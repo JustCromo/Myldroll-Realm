@@ -25,5 +25,20 @@
   "reliquie": {
     "massimo": 5,
     "offerte": 3
+  },
+  "draghi": {
+    "perPartita": 3,
+    "comparsa": [
+      6,
+      14,
+      22
+    ],
+    "turniRiferimento": 30,
+    "santuari": {
+      "min": 3,
+      "max": 4
+    },
+    "tiriSfida": 3,
+    "gloriaSfida": 5
   }
 }

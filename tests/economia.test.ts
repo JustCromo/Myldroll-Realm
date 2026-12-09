@@ -62,7 +62,7 @@ describe('aggiusti di Astuzia', () => {
 
   it('con aggiusti, dopo il tiro si sceglie quanto aggiustare', () => {
     const { stato } = ok(tira(preparata('c', [2], conAstuzia(1))));
-    expect(stato.fase).toEqual({ tipo: 'sceltaAggiusto', valore: 2 });
+    expect(stato.fase).toEqual({ tipo: 'sceltaAggiusto', valore: 2, dado: 'd12', facce: 12, quanti: 1, ritiro: false });
     expect(g1(stato).posizione).toBe('c');
   });
 

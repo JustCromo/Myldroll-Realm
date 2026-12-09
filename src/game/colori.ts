@@ -61,3 +61,19 @@ export const COLORI_AREA: Record<Area, number> = {
   cascate: numero(PALETTE.cascate),
   rovine: numero(PALETTE.rovine),
 };
+
+/** Colore di ogni drago (anelli dei Santuari, cartelli): solo colori della palette. */
+export const COLORI_DRAGO: Record<string, string> = {
+  fuoco: PALETTE.sfortuna,
+  marea: PALETTE.evento,
+  tempesta: PALETTE.terra,
+  pietra: PALETTE.pietra,
+  gelo: PALETTE.cascate,
+  bosco: PALETTE.bosco,
+  oro: PALETTE.gloria,
+  ombra: PALETTE.rovine,
+};
+
+export function coloreDrago(id: string): string {
+  return COLORI_DRAGO[id] ?? PALETTE.contorno;
+}

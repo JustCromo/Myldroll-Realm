@@ -2,6 +2,7 @@
   {
     "id": "ferroDiCavallo",
     "rara": false,
+    "drago": null,
     "effetto": {
       "tipo": "moneteSuTiro",
       "faccia": 12,
@@ -11,6 +12,7 @@
   {
     "id": "quadrifoglio",
     "rara": false,
+    "drago": null,
     "effetto": {
       "tipo": "moneteSuTiro",
       "faccia": 7,
@@ -20,6 +22,7 @@
   {
     "id": "bussolaIncrinata",
     "rara": false,
+    "drago": null,
     "effetto": {
       "tipo": "aggiustiExtra",
       "valore": 1
@@ -28,6 +31,7 @@
   {
     "id": "borsaBucata",
     "rara": false,
+    "drago": null,
     "effetto": {
       "tipo": "moneteNegozio",
       "monete": 1
@@ -36,6 +40,7 @@
   {
     "id": "cornoDaCaccia",
     "rara": false,
+    "drago": null,
     "effetto": {
       "tipo": "gloriaCreatura",
       "valore": 1
@@ -44,6 +49,7 @@
   {
     "id": "zannaDiLupo",
     "rara": false,
+    "drago": null,
     "effetto": {
       "tipo": "bonusTiro",
       "contesto": "creatura",
@@ -53,6 +59,7 @@
   {
     "id": "scarpeLeggere",
     "rara": false,
+    "drago": null,
     "effetto": {
       "tipo": "scontoFuga",
       "valore": 2
@@ -61,6 +68,7 @@
   {
     "id": "trifoglioSecco",
     "rara": false,
+    "drago": null,
     "effetto": {
       "tipo": "bonusTiro",
       "contesto": "fortuna",
@@ -70,6 +78,7 @@
   {
     "id": "amuletoDiSale",
     "rara": false,
+    "drago": null,
     "effetto": {
       "tipo": "bonusTiro",
       "contesto": "sfortuna",
@@ -79,6 +88,7 @@
   {
     "id": "lanternaDiLucciole",
     "rara": false,
+    "drago": null,
     "effetto": {
       "tipo": "bonusTiro",
       "contesto": "evento",
@@ -88,6 +98,7 @@
   {
     "id": "salvadanaio",
     "rara": false,
+    "drago": null,
     "effetto": {
       "tipo": "moneteVia",
       "valore": 2
@@ -96,6 +107,7 @@
   {
     "id": "tesseraDelMercante",
     "rara": false,
+    "drago": null,
     "effetto": {
       "tipo": "scontoNegozio",
       "valore": 1
@@ -104,6 +116,7 @@
   {
     "id": "sacchettoDiPelle",
     "rara": false,
+    "drago": null,
     "effetto": {
       "tipo": "moneteCreatura",
       "valore": 2
@@ -112,6 +125,7 @@
   {
     "id": "monetaDimenticata",
     "rara": false,
+    "drago": null,
     "effetto": {
       "tipo": "moneteSuTiro",
       "faccia": 1,
@@ -121,6 +135,7 @@
   {
     "id": "mappaStrappata",
     "rara": false,
+    "drago": null,
     "effetto": {
       "tipo": "bonusTiro",
       "contesto": "evento",
@@ -130,6 +145,7 @@
   {
     "id": "coronaDiMuschio",
     "rara": true,
+    "drago": null,
     "effetto": {
       "tipo": "gloriaCreatura",
       "valore": 2
@@ -138,6 +154,7 @@
   {
     "id": "spadaRunica",
     "rara": true,
+    "drago": null,
     "effetto": {
       "tipo": "bonusTiro",
       "contesto": "creatura",
@@ -147,6 +164,7 @@
   {
     "id": "sigilloDelMercante",
     "rara": true,
+    "drago": null,
     "effetto": {
       "tipo": "scontoNegozio",
       "valore": 2
@@ -155,6 +173,7 @@
   {
     "id": "coppaDiCristallo",
     "rara": true,
+    "drago": null,
     "effetto": {
       "tipo": "bonusTiro",
       "contesto": "fortuna",
@@ -164,6 +183,7 @@
   {
     "id": "astrolabio",
     "rara": true,
+    "drago": null,
     "effetto": {
       "tipo": "aggiustiExtra",
       "valore": 2
@@ -172,6 +192,7 @@
   {
     "id": "occhioDiPietra",
     "rara": true,
+    "drago": null,
     "effetto": {
       "tipo": "bonusTiro",
       "contesto": "evento",
@@ -181,9 +202,160 @@
   {
     "id": "forzierePiccolo",
     "rara": true,
+    "drago": null,
     "effetto": {
       "tipo": "moneteVia",
       "valore": 4
+    }
+  },
+  {
+    "id": "scagliaDiFuoco",
+    "rara": true,
+    "drago": "fuoco",
+    "effetto": {
+      "tipo": "bonusTiro",
+      "contesto": "creatura",
+      "valore": 2
+    }
+  },
+  {
+    "id": "cuoreDiBrace",
+    "rara": true,
+    "drago": "fuoco",
+    "effetto": {
+      "tipo": "gloriaCreatura",
+      "valore": 2
+    }
+  },
+  {
+    "id": "perlaDiMarea",
+    "rara": true,
+    "drago": "marea",
+    "effetto": {
+      "tipo": "aggiustiExtra",
+      "valore": 2
+    }
+  },
+  {
+    "id": "conchigliaDelleMaree",
+    "rara": true,
+    "drago": "marea",
+    "effetto": {
+      "tipo": "moneteNegozio",
+      "monete": 3
+    }
+  },
+  {
+    "id": "piumaDiTempesta",
+    "rara": true,
+    "drago": "tempesta",
+    "effetto": {
+      "tipo": "ritiro",
+      "volte": 1
+    }
+  },
+  {
+    "id": "occhioDelCiclone",
+    "rara": true,
+    "drago": "tempesta",
+    "effetto": {
+      "tipo": "bonusTiro",
+      "contesto": "evento",
+      "valore": 2
+    }
+  },
+  {
+    "id": "scudoDiPietra",
+    "rara": true,
+    "drago": "pietra",
+    "effetto": {
+      "tipo": "bonusTiro",
+      "contesto": "sfortuna",
+      "valore": 3
+    }
+  },
+  {
+    "id": "cuoreDiGranito",
+    "rara": true,
+    "drago": "pietra",
+    "effetto": {
+      "tipo": "moneteCreatura",
+      "valore": 3
+    }
+  },
+  {
+    "id": "lacrimaDiGhiaccio",
+    "rara": true,
+    "drago": "gelo",
+    "effetto": {
+      "tipo": "moneteSuTiro",
+      "faccia": 1,
+      "monete": 4
+    }
+  },
+  {
+    "id": "cristalloDiGelo",
+    "rara": true,
+    "drago": "gelo",
+    "effetto": {
+      "tipo": "aggiustiExtra",
+      "valore": 2
+    }
+  },
+  {
+    "id": "semeAntico",
+    "rara": true,
+    "drago": "bosco",
+    "effetto": {
+      "tipo": "bonusTiro",
+      "contesto": "fortuna",
+      "valore": 2
+    }
+  },
+  {
+    "id": "coronaDiRami",
+    "rara": true,
+    "drago": "bosco",
+    "effetto": {
+      "tipo": "moneteVia",
+      "valore": 4
+    }
+  },
+  {
+    "id": "zannaDOro",
+    "rara": true,
+    "drago": "oro",
+    "effetto": {
+      "tipo": "scontoNegozio",
+      "valore": 2
+    }
+  },
+  {
+    "id": "coronaDOro",
+    "rara": true,
+    "drago": "oro",
+    "effetto": {
+      "tipo": "moneteSuTiro",
+      "faccia": 12,
+      "monete": 5
+    }
+  },
+  {
+    "id": "velloDOmbra",
+    "rara": true,
+    "drago": "ombra",
+    "effetto": {
+      "tipo": "scontoFuga",
+      "valore": 4
+    }
+  },
+  {
+    "id": "occhioDOmbra",
+    "rara": true,
+    "drago": "ombra",
+    "effetto": {
+      "tipo": "ritiro",
+      "volte": 1
     }
   }
 ]

@@ -9,6 +9,7 @@ import {
   type Casella,
   type Contenuti,
   type DefinizioneCreatura,
+  type DefinizioneDrago,
   type DefinizioneEvento,
   type DefinizioneReliquia,
   type Effetto,
@@ -215,6 +216,19 @@ const SchemaRegole = z
     fulmine: z.object({ monete: Intero(0, 50) }).strict(),
     creature: z.object({ fuga: Intero(0, 50) }).strict(),
     reliquie: z.object({ massimo: Intero(1, 10), offerte: Intero(1, 5) }).strict(),
+    draghi: z
+      .object({
+        perPartita: Intero(1, 8),
+        comparsa: z.array(Intero(1, 200)).min(1).max(8),
+        turniRiferimento: Intero(1, 200),
+        santuari: z.object({ min: Intero(1, 20), max: Intero(1, 20) }).strict(),
+        tiriSfida: Intero(1, 6),
+        gloriaSfida: Intero(0, 20),
+      })
+      .strict()
+      .refine((d) => d.comparsa.length >= d.perPartita, { message: 'serve un turno di comparsa per ogni drago' })
+      .refine((d) => d.comparsa.every((t, i) => i === 0 || t >= d.comparsa[i - 1]!), { message: 'turni di comparsa non in ordine' })
+      .refine((d) => d.santuari.min <= d.santuari.max, { message: 'santuari: min oltre max' }),
   })
   .strict()
   .refine((r) => r.statisticaIniziale <= r.statisticaMassima, { message: 'statistica iniziale oltre il massimo' });
@@ -296,12 +310,59 @@ const SchemaEffettoReliquia = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('moneteVia'), valore: Valore }).strict(),
   z.object({ tipo: z.literal('scontoNegozio'), valore: Valore }).strict(),
   z.object({ tipo: z.literal('scontoFuga'), valore: Valore }).strict(),
+  z.object({ tipo: z.literal('ritiro'), volte: Intero(1, 3) }).strict(),
 ]);
 
 const SchemaReliquie = z
-  .array(z.object({ id: SchemaId, rara: z.boolean(), effetto: SchemaEffettoReliquia }).strict())
+  .array(z.object({ id: SchemaId, rara: z.boolean(), drago: SchemaId.nullable(), effetto: SchemaEffettoReliquia }).strict())
   .min(1)
   .max(200);
+
+const Faccia = Intero(1, 12);
+const SchemaCondizione = z.union([
+  z.object({ da: Faccia, a: Faccia }).strict().refine((c) => c.da <= c.a, { message: 'intervallo rovesciato' }),
+  z.object({ parita: z.enum(['pari', 'dispari']) }).strict(),
+]);
+
+const SchemaSfida = z.discriminatedUnion('tipo', [
+  z
+    .object({ tipo: z.literal('somma'), min: Intero(1, 72), max: Intero(1, 72) })
+    .strict()
+    .refine((s) => s.min <= s.max, { message: 'somma: min oltre max' }),
+  z.object({ tipo: z.literal('coppia'), primo: SchemaCondizione, secondo: SchemaCondizione }).strict(),
+  z.object({ tipo: z.literal('vicini'), differenza: Intero(0, 11) }).strict(),
+  z
+    .object({ tipo: z.literal('almenoUno'), da: Faccia, a: Faccia })
+    .strict()
+    .refine((s) => s.da <= s.a, { message: 'intervallo rovesciato' }),
+]);
+
+const Quante = Intero(0, 30);
+const SchemaReame = z.discriminatedUnion('tipo', [
+  z.object({ tipo: z.literal('brace'), caselle: Quante, moneteBruciate: Intero(0, 20) }).strict(),
+  z.object({ tipo: z.literal('maree'), bivi: Quante }).strict(),
+  z.object({ tipo: z.literal('vento'), passi: Intero(1, 6), portali: Quante }).strict(),
+  z.object({ tipo: z.literal('frana'), crolli: Quante }).strict(),
+  z.object({ tipo: z.literal('ghiaccio'), caselle: Quante }).strict(),
+  z.object({ tipo: z.literal('rigoglio'), caselle: Quante, bonus: Intero(0, 5) }).strict(),
+  z.object({ tipo: z.literal('oro'), moltiplicatore: Intero(1, 5), rincaro: Intero(0, 300) }).strict(),
+  z.object({ tipo: z.literal('ombra') }).strict(),
+]);
+
+const SchemaDraghi = z
+  .array(
+    z
+      .object({
+        id: SchemaId,
+        statistica: z.enum(STATISTICHE).nullable(),
+        costo: Intero(0, 50),
+        sfida: SchemaSfida,
+        reame: SchemaReame,
+      })
+      .strict(),
+  )
+  .min(1)
+  .max(50);
 
 export interface FileContenuti {
   regole: unknown;
@@ -311,6 +372,7 @@ export interface FileContenuti {
   assortimento: unknown;
   creature: unknown;
   reliquie: unknown;
+  draghi: unknown;
 }
 
 /** Controlla i file dei contenuti e li restituisce pronti per il motore. */
@@ -329,6 +391,16 @@ export function caricaContenuti(file: FileContenuti): Contenuti {
   if (!creature.success) throw errore('File creature', creature);
   const reliquie = SchemaReliquie.safeParse(file.reliquie);
   if (!reliquie.success) throw errore('File reliquie', reliquie);
+  const draghi = SchemaDraghi.safeParse(file.draghi);
+  if (!draghi.success) throw errore('File draghi', draghi);
+  const idDraghi = new Set<string>();
+  for (const d of draghi.data) {
+    if (idDraghi.has(d.id)) throw new ErroreDati(`Draghi non validi: id ripetuto "${d.id}"`);
+    idDraghi.add(d.id);
+  }
+  for (const r of reliquie.data) {
+    if (r.drago !== null && !idDraghi.has(r.drago)) throw new ErroreDati(`Reliquie non valide: "${r.id}" è di un drago che non esiste`);
+  }
 
   for (const [nome, lista] of [
     ['Creature', creature.data],
@@ -344,7 +416,7 @@ export function caricaContenuti(file: FileContenuti): Contenuti {
     if (!creature.data.some((c) => c.area === area)) throw new ErroreDati(`Creature non valide: nessuna creatura per l'area "${area}"`);
   }
   // Una reliquia promessa deve poter uscire: servono reliquie non rare (e rare, se promesse rare).
-  const serveReliquia = (rara: boolean) => reliquie.data.some((r) => rara || !r.rara);
+  const serveReliquia = (rara: boolean) => reliquie.data.some((r) => r.drago === null && (rara || !r.rara));
 
   controllaTabella('fortuna', tabelle.data.fortuna);
   controllaTabella('sfortuna', tabelle.data.sfortuna);
@@ -399,6 +471,7 @@ export function caricaContenuti(file: FileContenuti): Contenuti {
     assortimento: Object.fromEntries(Object.entries(assortimento.data).filter(([, pesi]) => pesi !== undefined)),
     creature: creature.data as DefinizioneCreatura[],
     reliquie: reliquie.data as DefinizioneReliquia[],
+    draghi: draghi.data as DefinizioneDrago[],
   });
 }
 

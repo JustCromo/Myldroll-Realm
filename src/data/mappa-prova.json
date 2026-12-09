@@ -139,7 +139,7 @@
     },
     {
       "id": "c13",
-      "tipo": "normale",
+      "tipo": "santuario",
       "area": "gole",
       "successivi": [
         "c14"
@@ -254,7 +254,7 @@
     },
     {
       "id": "c24",
-      "tipo": "normale",
+      "tipo": "santuario",
       "area": "rovine",
       "successivi": [
         "c25"

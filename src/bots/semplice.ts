@@ -1,4 +1,5 @@
-import { arrivoConAggiusto, bonusCreatura, costoFuga, definizioneUsabile, ePrimo, prezzoPer } from '../engine/flusso.ts';
+import { arrivoConAggiusto, bonusCreatura, costoFuga, definizioneDrago, definizioneUsabile, ePrimo, prezzoPer, reameAttivo } from '../engine/flusso.ts';
+import { probabilitaSfida } from '../engine/draghi.ts';
 import { trovaCasella } from '../engine/mappa.ts';
 import type { Azione, Giocatore, StatoPartita, TipoCasella } from '../engine/tipi.ts';
 
@@ -20,8 +21,26 @@ export function azioneBotSemplice(stato: StatoPartita): Azione | null {
   switch (fase.tipo) {
     case 'attesaTiro':
       return usabileUtile(stato, g) ?? { tipo: 'tira', giocatore: g.id };
-    case 'sceltaAggiusto':
-      return { tipo: 'muovi', giocatore: g.id, aggiusto: aggiustoMigliore(stato, g, fase.valore) };
+    case 'sceltaAggiusto': {
+      const { aggiusto, punteggio } = aggiustoMigliore(stato, g, fase.valore);
+      // Se anche il migliore porta su una Sfortuna e può ritirare, ritira.
+      if (punteggio < 0 && fase.ritiro) return { tipo: 'ritira', giocatore: g.id };
+      return { tipo: 'muovi', giocatore: g.id, aggiusto };
+    }
+    case 'sceltaSantuario': {
+      // Accetta la sfida più facile tra quelle possibili.
+      const tiri = stato.contenuti.regole.draghi.tiriSfida;
+      const migliore = [...fase.draghi].sort((a, b) => {
+        const pa = probabilitaSfida(definizioneDrago(stato, a)!.sfida, tiri);
+        const pb = probabilitaSfida(definizioneDrago(stato, b)!.sfida, tiri);
+        return pb - pa;
+      })[0];
+      return { tipo: 'scegliSfida', giocatore: g.id, drago: migliore ?? null };
+    }
+    case 'sceltaStatistica': {
+      const statistica = (['forza', 'fortuna', 'astuzia'] as const).reduce((a, b) => (g[b] < g[a] ? b : a));
+      return { tipo: 'scegliStatistica', giocatore: g.id, statistica };
+    }
     case 'negozio': {
       const scelta = fase.offerte
         .filter((id) => !fase.comprati.includes(id))
@@ -104,10 +123,13 @@ const VALORE_CASELLA: Partial<Record<TipoCasella, number>> = {
   portale: 1,
   negozio: 1,
   sfortuna: -3,
+  santuario: 2,
 };
 
 /** Aggiusto che porta sulla casella migliore; a parità, quello che costa meno. */
-function aggiustoMigliore(stato: StatoPartita, g: Giocatore, valore: number): number {
+function aggiustoMigliore(stato: StatoPartita, g: Giocatore, valore: number): { aggiusto: number; punteggio: number } {
+  // Con l'Ombra il bot vede solo le caselle già scoperte, come le persone.
+  const coperta = (id: string) => reameAttivo(stato)?.tipo === 'ombra' && !stato.reame!.scoperte.includes(id);
   let migliore = 0;
   let punteggio = -Infinity;
   const candidati = [0];
@@ -116,13 +138,13 @@ function aggiustoMigliore(stato: StatoPartita, g: Giocatore, valore: number): nu
     if (valore + a < 1) continue;
     const arrivo = arrivoConAggiusto(stato, g, valore, a);
     const tipo = trovaCasella(stato.mappa, arrivo.casella)?.tipo ?? 'normale';
-    const p = arrivo.bivio ? 0 : (VALORE_CASELLA[tipo] ?? 0);
+    const p = arrivo.bivio || coperta(arrivo.casella) ? 0 : (VALORE_CASELLA[tipo] ?? 0);
     if (p > punteggio) {
       punteggio = p;
       migliore = a;
     }
   }
-  return migliore;
+  return { aggiusto: migliore, punteggio };
 }
 
 /** Probabilità che d12 + bonus faccia almeno `soglia`. */

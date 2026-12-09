@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Generatore } from './casuale.ts';
 import { leggiAzione } from './azioni.ts';
 import { casellaObbligatoria } from './mappa.ts';
+import { turniComparsa } from './draghi.ts';
 import {
   affrontaCreatura,
   compra,
@@ -14,7 +15,11 @@ import {
   muoviConAggiusto,
   prezzoPer,
   risolviEvento,
+  ritira,
   scegliReliquia,
+  scegliSfida,
+  scegliStatistica,
+  definizioneDrago,
   tira,
   usaPortale,
   usaUsabile,
@@ -72,10 +77,27 @@ export function nuovaPartita(config: ConfigPartita, seme: number): StatoPartita 
   casellaObbligatoria(config.mappa, config.mappa.partenza);
   const stat = config.contenuti.regole.statisticaIniziale;
 
+  // I draghi della partita si pescano subito (tutti diversi), in ordine di comparsa; l'ultimo è il Reame.
+  const rng = new Generatore(seme >>> 0);
+  const ids = config.contenuti.draghi.map((d) => d.id);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = rng.intero(0, i);
+    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+  }
+  const turniDraghi = turniComparsa(config.contenuti.regole, turni.data);
+  const scelti = ids.slice(0, Math.min(ids.length, turniDraghi.length));
+  const draghi = scelti.map((id, i) => ({
+    id,
+    turno: turniDraghi[i]!,
+    comparso: false,
+    reame: i === scelti.length - 1,
+    santuari: [] as string[],
+  }));
+
   return {
     versione: 1,
     semeIniziale: seme >>> 0,
-    seme: seme >>> 0,
+    seme: rng.seme,
     mappa: structuredClone(config.mappa),
     contenuti: structuredClone(config.contenuti),
     giocatori: giocatori.data.map((g, i) => ({
@@ -94,6 +116,10 @@ export function nuovaPartita(config: ConfigPartita, seme: number): StatoPartita 
       moneteSpese: 0,
       reliquie: [],
       creatureBattute: 0,
+      sfida: null,
+      sfideCompletate: [],
+      ritiriUsati: 0,
+      premiInSospeso: [],
       turniDaSaltare: 0,
       casellePercorse: 0,
       storia: [],
@@ -108,6 +134,8 @@ export function nuovaPartita(config: ConfigPartita, seme: number): StatoPartita 
     usabileUsato: false,
     mazziEventi: {},
     mazziCreature: {},
+    draghi,
+    reame: null,
   };
 }
 
@@ -137,7 +165,16 @@ export function applicaAzione(stato: StatoPartita, datiAzione: unknown): Risulta
       tira(ctx, g, azione.dado);
       break;
     case 'muovi':
-      if (fase.tipo === 'sceltaAggiusto') muoviConAggiusto(ctx, g, fase.valore, azione.aggiusto);
+      muoviConAggiusto(ctx, g, azione.aggiusto);
+      break;
+    case 'ritira':
+      ritira(ctx, g);
+      break;
+    case 'scegliSfida':
+      scegliSfida(ctx, g, azione.drago);
+      break;
+    case 'scegliStatistica':
+      scegliStatistica(ctx, g, azione.statistica);
       break;
     case 'scegliBivio':
       if (fase.tipo === 'sceltaBivio') muovi(ctx, g, fase.passiRimanenti, fase.motivo, azione.verso);
@@ -193,6 +230,17 @@ function controlla(stato: StatoPartita, g: Giocatore, azione: Azione): CodiceErr
       if (costo > g.aggiusti || fase.valore + azione.aggiusto < 1) return 'aggiustoNonValido';
       return null;
     }
+    case 'ritira':
+      if (fase.tipo !== 'sceltaAggiusto') return 'faseSbagliata';
+      return fase.ritiro ? null : 'ritiroNonDisponibile';
+    case 'scegliSfida': {
+      if (fase.tipo !== 'sceltaSantuario') return 'faseSbagliata';
+      if (azione.drago === null) return null;
+      if (!fase.draghi.includes(azione.drago)) return 'sfidaNonValida';
+      return g.monete >= (definizioneDrago(stato, azione.drago)?.costo ?? 0) ? null : 'moneteInsufficienti';
+    }
+    case 'scegliStatistica':
+      return fase.tipo === 'sceltaStatistica' ? null : 'faseSbagliata';
     case 'scegliBivio':
       if (fase.tipo !== 'sceltaBivio') return 'faseSbagliata';
       return fase.opzioni.includes(azione.verso) ? null : 'sceltaNonValida';

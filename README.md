@@ -2,7 +2,7 @@
 
 Gioco da tavolo digitale in stile party game, costruito sul gioco dell'oca con dinamiche roguelike: percorso ad anello in 5 aree, d12, draghi, reliquie, eventi. Si gioca in 2-4 sullo stesso schermo; vince chi ha più Gloria dopo 30 turni.
 
-> Stato: **tappa 5 di 10**: partita giocabile nel browser, 1-4 giocatori umani a turno sullo stesso schermo e bot negli altri posti. Funzionano Via, Fortuna/Sfortuna, Eventi, Leve, Portali, l'economia (Negozi, 11 usabili, aggiusti di Astuzia) e ora **creature** (25, 5 per area, con quelle rare) e **reliquie** (22 effetti passivi, massimo 5). Mancano draghi, Presagi, titoli e la mappa generata.
+> Stato: **tappa 6 di 10**: partita giocabile nel browser, 1-4 giocatori umani a turno sullo stesso schermo e bot negli altri posti. Funzionano Via, Fortuna/Sfortuna, Eventi, Leve, Portali, l'economia (Negozi, 11 usabili, aggiusti di Astuzia), creature (25) e reliquie (38, di cui 16 dei draghi) e ora i **draghi**: 8 draghi, 3 per partita (turni 6, 14, 22), sfide sui Santuari e il Drago del Reame che trasforma la mappa. Mancano Presagi, titoli e la mappa generata.
 >
 > Grafica: pixel art con la palette **Pergamena calda**. Avatar animati (fermo, cammina, felice, triste), tutte le caselle e le icone degli usabili disegnate. La mappa è ancora quella di prova: terreni, decorazioni e strutture del pacchetto pixel arrivano con la mappa generata (tappa 8).
 
@@ -32,10 +32,11 @@ Per `prova:browser` serve una volta `npx playwright install chromium-headless-sh
 4. Passando su un **Negozio** ti fermi (se hai Monete e posto per un oggetto): compri quello che vuoi tra 3 offerte e poi riparti con i passi rimasti.
 5. Ai bivi clicca sulla casella evidenziata o sul bottone **Strada A / B**.
 6. Sulle **Creature** vedi quanto serve (d12 + Forza e reliquie), la probabilità di vincere, il premio e la penalità: combatti o paga per scappare. Battendole a volte trovi una **reliquia**: ne scegli 1 fra 3 (con 5 reliquie scegli quale lasciare).
-7. Clicca un giocatore nel pannello per vedere la sua **scheda**: oggetti e reliquie con cosa fanno.
-8. Sugli **Eventi** scegli tra la strada sicura e quella rischiosa (tiro di d12, a volte più una statistica).
-9. Sui **Portali** decidi se pagare e usarli; sulle **Leve** apri una scorciatoia per tutti.
-10. A fine partita vedi la classifica e il seme, per rigiocare la stessa partita.
+7. Ai turni 6, 14 e 22 compare un **drago** e accende alcuni Santuari. Fermati esattamente su uno acceso per iniziare la sfida: contano i prossimi 3 tiri di movimento col d12. Se riesci: +5 Gloria, +1 a una statistica e una reliquia del drago. Il terzo drago è il **Drago del Reame** e cambia la mappa fino alla fine (brace, maree, vento, frane, ghiaccio, bosco, oro o ombra).
+8. Clicca un giocatore nel pannello per vedere la sua **scheda**: oggetti e reliquie con cosa fanno.
+9. Sugli **Eventi** scegli tra la strada sicura e quella rischiosa (tiro di d12, a volte più una statistica).
+10. Sui **Portali** decidi se pagare e usarli; sulle **Leve** apri una scorciatoia per tutti.
+11. A fine partita vedi la classifica e il seme, per rigiocare la stessa partita.
 
 ## Tecnologie
 
@@ -51,7 +52,7 @@ Per `prova:browser` serve una volta `npx playwright install chromium-headless-sh
 ```
 src/
   engine/   regole pure, senza grafica: stato, azioni, dadi, generatore con seme
-  data/     contenuti in JSON (mappa di prova, regole, tabelle, eventi, usabili, negozi, creature, reliquie) e schemi di controllo
+  data/     contenuti in JSON (mappa di prova, regole, tabelle, eventi, usabili, negozi, creature, reliquie, draghi) e schemi di controllo
   i18n/     testi per l'interfaccia (it.json)
   assets/   immagini pixel: avatar (spritesheet + avatars.json), caselle, usabili, icone, terreni e strutture della mappa
   bots/     strategie dei bot
@@ -67,7 +68,7 @@ tools/pixel/ script Python che generano gli asset pixel (vedi il README della ca
 - `nuovaPartita(config, seme)` crea lo stato iniziale.
 - `applicaAzione(stato, azione)` restituisce `{ ok: true, stato, eventi }` oppure `{ ok: false, errore }`. Lo stato ricevuto non viene mai modificato.
 - Azioni disponibili: `tira` (col d12 o con un dado speciale), `muovi` (aggiusto), `usaUsabile`, `compra`, `esciNegozio`, `affrontaCreatura`, `scegliReliquia`, `scegliBivio`, `scegliEvento`, `scegliPortale`. Un solo usabile per turno.
-- I numeri da bilanciare (bonus del Via, Monete della Leva, massimo usabili…) stanno in `src/data/regole.json`; tabelle Fortuna/Sfortuna, eventi, usabili, assortimento dei negozi (`negozi.json`, pesi per area), creature e reliquie nei rispettivi JSON. Si controllano tutti al caricamento con `caricaContenuti`.
+- I numeri da bilanciare (bonus del Via, Monete della Leva, massimo usabili…) stanno in `src/data/regole.json`; tabelle Fortuna/Sfortuna, eventi, usabili, assortimento dei negozi (`negozi.json`, pesi per area), creature, reliquie e draghi (`draghi.json`: sfida e trasformazione del Reame) nei rispettivi JSON. Si controllano tutti al caricamento con `caricaContenuti`.
 - Le caselle raggiunte con un movimento "di effetto" (avanti/indietro, portale) non si attivano: niente reazioni a catena.
 - `classifica(stato)` ordina per Gloria; a pari merito si condivide il posto.
 - Tutto il caso passa da un generatore con seme salvato nello stato: con lo stesso seme la partita si ripete identica.

@@ -4,8 +4,10 @@
  * `partita.ts` controlla le azioni prima di chiamarle.
  */
 import { Generatore } from './casuale.ts';
+import { esitoSfida } from './draghi.ts';
 import { anteprimaArrivo, casellaObbligatoria, piuVicinaAvanti, primoPrecedente, successiviAttuali } from './mappa.ts';
 import type {
+  Casella,
   Area,
   ContestoBonus,
   DefinizioneUsabile,
@@ -13,6 +15,8 @@ import type {
   EffettoReliquia,
   EventoGioco,
   Giocatore,
+  DefinizioneDrago,
+  DragoInPartita,
   MotivoMovimento,
   Rarita,
   Statistica,
@@ -79,7 +83,9 @@ export function maxAggiusti(stato: StatoPartita, g: Giocatore): number {
 export function prezzoPer(stato: StatoPartita, g: Giocatore, id: string): number | null {
   const base = definizioneUsabile(stato, id)?.prezzo;
   if (base === null || base === undefined) return null;
-  return Math.max(1, base - sommaValori(stato, g, 'scontoNegozio'));
+  const r = reameAttivo(stato);
+  const rincarato = r?.tipo === 'oro' ? Math.ceil((base * (100 + r.rincaro)) / 100) : base;
+  return Math.max(1, rincarato - sommaValori(stato, g, 'scontoNegozio'));
 }
 
 /** Monete per fuggire da una creatura. */
@@ -118,20 +124,52 @@ export function tira(ctx: Contesto, g: Giocatore, idDado: string | undefined): v
     cambiaMonete(ctx, g, r.effetto.monete);
   }
 
-  if (g.aggiusti > 0) {
-    ctx.stato.fase = { tipo: 'sceltaAggiusto', valore };
+  dopoIlTiro(ctx, g, valore, dado, facce, quanti);
+}
+
+/** Dopo il tiro: se si può aggiustare o ritirare si chiede, altrimenti si parte. */
+function dopoIlTiro(ctx: Contesto, g: Giocatore, valore: number, dado: string, facce: number, quanti: number): void {
+  const ritiro = ritiriDisponibili(ctx.stato, g) > 0;
+  if (g.aggiusti > 0 || ritiro) {
+    ctx.stato.fase = { tipo: 'sceltaAggiusto', valore, dado, facce, quanti, ritiro };
     return;
   }
-  muovi(ctx, g, valore, 'tiro', null);
+  parti(ctx, g, valore, dado, 0);
+}
+
+/** Il tiro conta per la sfida del drago in corso, poi si parte. */
+function parti(ctx: Contesto, g: Giocatore, valore: number, dado: string, aggiusto: number): void {
+  registraTiroSfida(ctx, g, valore, dado);
+  muovi(ctx, g, valore + aggiusto, 'tiro', null);
 }
 
 /** Applica l'aggiusto scelto (già controllato) e parte. */
-export function muoviConAggiusto(ctx: Contesto, g: Giocatore, valore: number, aggiusto: number): void {
+export function muoviConAggiusto(ctx: Contesto, g: Giocatore, aggiusto: number): void {
+  const fase = ctx.stato.fase;
+  if (fase.tipo !== 'sceltaAggiusto') throw new Error('fase sbagliata');
   if (aggiusto !== 0) {
     g.aggiusti -= Math.abs(aggiusto);
-    ctx.eventi.push({ tipo: 'aggiustoUsato', giocatore: g.id, aggiusto, passi: valore + aggiusto });
+    ctx.eventi.push({ tipo: 'aggiustoUsato', giocatore: g.id, aggiusto, passi: fase.valore + aggiusto });
   }
-  muovi(ctx, g, valore + aggiusto, 'tiro', null);
+  ctx.stato.fase = { tipo: 'attesaTiro' };
+  parti(ctx, g, fase.valore, fase.dado, aggiusto);
+}
+
+/** Ritiri del dado ancora disponibili in questo giro (reliquie "ritiro"). */
+export function ritiriDisponibili(stato: StatoPartita, g: Giocatore): number {
+  return reliquieCon(stato, g, 'ritiro').reduce((a, r) => a + r.effetto.volte, 0) - g.ritiriUsati;
+}
+
+/** Ritira lo stesso dado (già controllato che si possa): vale il nuovo risultato. */
+export function ritira(ctx: Contesto, g: Giocatore): void {
+  const fase = ctx.stato.fase;
+  if (fase.tipo !== 'sceltaAggiusto') throw new Error('fase sbagliata');
+  g.ritiriUsati++;
+  ctx.eventi.push({ tipo: 'dadoRitirato', giocatore: g.id });
+  const tiri = Array.from({ length: fase.quanti }, () => ctx.rng.dado(fase.facce));
+  const valore = tiri.reduce((a, b) => a + b, 0);
+  ctx.eventi.push({ tipo: 'dadoTirato', giocatore: g.id, dado: fase.dado, facce: fase.facce, tiri, valore });
+  dopoIlTiro(ctx, g, valore, fase.dado, fase.facce, fase.quanti);
 }
 
 // ======================= MOVIMENTO =======================
@@ -185,6 +223,7 @@ function passoAvanti(ctx: Contesto, g: Giocatore, prossima: string): void {
         ctx.eventi.push({ tipo: 'reliquiaAttivata', giocatore: g.id, reliquia: r.id });
         cambiaMonete(ctx, g, r.effetto.valore);
       }
+      g.ritiriUsati = 0;
       const massimo = maxAggiusti(ctx.stato, g);
       if (g.aggiusti < massimo) {
         g.aggiusti = massimo;
@@ -207,7 +246,18 @@ function indietreggia(ctx: Contesto, g: Giocatore, passi: number): void {
 
 /** Fine di un movimento: trappole, poi la casella (col tiro) o la fine del turno. */
 function fermati(ctx: Contesto, g: Giocatore, motivo: MotivoMovimento): void {
+  const reame = ctx.stato.reame;
+  // Gelo: sul ghiaccio si scivola avanti di una casella (una volta sola).
+  if (motivo === 'tiro' && reame?.ghiaccio.includes(g.posizione)) {
+    const avanti = successiviAttuali(ctx.stato, g.posizione);
+    if (avanti.length === 1) {
+      ctx.eventi.push({ tipo: 'scivolata', giocatore: g.id, casella: g.posizione });
+      passoAvanti(ctx, g, avanti[0]!);
+    }
+  }
   ctx.eventi.push({ tipo: 'fermato', giocatore: g.id, casella: g.posizione });
+  // Ombra: la casella ora è scoperta per tutti.
+  if (reame && !reame.scoperte.includes(g.posizione)) reame.scoperte.push(g.posizione);
   scattaTrappola(ctx, g);
   if (motivo === 'tiro') attivaCasella(ctx, g);
   else fineTurno(ctx, g);
@@ -387,8 +437,14 @@ function attivaCasella(ctx: Contesto, g: Giocatore): void {
         fineTurno(ctx, g);
         return;
       }
+      const trasformazione = reameAttivo(ctx.stato);
+      if (casella.tipo === 'sfortuna' && trasformazione?.tipo === 'brace' && trasformazione.moneteBruciate > 0) {
+        ctx.eventi.push({ tipo: 'braceBrucia', giocatore: g.id });
+        cambiaMonete(ctx, g, -trasformazione.moneteBruciate);
+      }
+      const rigoglio = casella.tipo === 'fortuna' && trasformazione?.tipo === 'rigoglio' ? trasformazione.bonus : 0;
       const dado = ctx.rng.dado(12);
-      const bonus = g.fortuna + bonusReliquie(ctx.stato, g, casella.tipo);
+      const bonus = g.fortuna + bonusReliquie(ctx.stato, g, casella.tipo) + rigoglio;
       const totale = Math.min(12, dado + bonus);
       ctx.eventi.push({ tipo: 'tiroTabella', giocatore: g.id, tabella: casella.tipo, dado, bonus, totale });
       const riga = ctx.stato.contenuti.tabelle[casella.tipo].find((r) => totale >= r.da && totale <= r.a);
@@ -414,7 +470,17 @@ function attivaCasella(ctx: Contesto, g: Giocatore): void {
       if (scorciatoia !== undefined && !ctx.stato.scorciatoieAperte.includes(scorciatoia)) {
         ctx.stato.scorciatoieAperte.push(scorciatoia);
         ctx.eventi.push({ tipo: 'scorciatoiaAperta', giocatore: g.id, scorciatoia });
-        cambiaMonete(ctx, g, ctx.stato.contenuti.regole.leva.monete);
+        cambiaMonete(ctx, g, ctx.stato.contenuti.regole.leva.monete * moltiplicatoreOro(ctx.stato));
+      }
+      fineTurno(ctx, g);
+      return;
+    }
+    case 'santuario': {
+      const draghi = sfideDisponibili(ctx.stato, g, casella.id);
+      if (draghi.length > 0) {
+        ctx.stato.fase = { tipo: 'sceltaSantuario', draghi };
+        ctx.eventi.push({ tipo: 'santuarioRaggiunto', giocatore: g.id, draghi });
+        return;
       }
       fineTurno(ctx, g);
       return;
@@ -430,7 +496,6 @@ function attivaCasella(ctx: Contesto, g: Giocatore): void {
       return;
     }
     default:
-      // Il Santuario arriverà con i draghi (tappa 6).
       fineTurno(ctx, g);
   }
 }
@@ -498,7 +563,9 @@ export function affrontaCreatura(ctx: Contesto, g: Giocatore, scelta: 'combatti'
 /** Reliquie che si possono ancora trovare: nessuno le ha; le rare solo se `rara`. */
 function reliquieDisponibili(stato: StatoPartita, rara: boolean): string[] {
   const prese = new Set(stato.giocatori.flatMap((x) => x.reliquie));
-  return stato.contenuti.reliquie.filter((r) => !prese.has(r.id) && (rara || !r.rara)).map((r) => r.id);
+  return stato.contenuti.reliquie
+    .filter((r) => r.drago === null && !prese.has(r.id) && (rara || !r.rara))
+    .map((r) => r.id);
 }
 
 /** Pesca le reliquie da offrire e chiede la scelta. False se non ce ne sono più. */
@@ -555,7 +622,8 @@ function applicaEffetti(ctx: Contesto, g: Giocatore, effetti: Effetto[]): void {
   for (const e of effetti) {
     switch (e.tipo) {
       case 'monete':
-        cambiaMonete(ctx, g, e.valore);
+        // Drago dell'Oro: le Monete guadagnate dalle caselle si moltiplicano.
+        cambiaMonete(ctx, g, e.valore > 0 ? e.valore * moltiplicatoreOro(ctx.stato) : e.valore);
         break;
       case 'gloria':
         cambiaGloria(ctx, g, e.valore);
@@ -643,6 +711,15 @@ function mescola<T>(rng: Generatore, lista: T[]): T[] {
 /** Passa al prossimo giocatore; chi deve saltare il turno viene saltato. */
 export function fineTurno(ctx: Contesto, g: Giocatore): void {
   const stato = ctx.stato;
+  // Prima i premi da scegliere (sfida del drago completata in questo turno).
+  while (g.premiInSospeso.length > 0) {
+    const premio = g.premiInSospeso.shift()!;
+    if (premio.tipo === 'statistica') {
+      stato.fase = { tipo: 'sceltaStatistica' };
+      return;
+    }
+    if (offriReliquiaDrago(ctx, g, premio.drago)) return;
+  }
   ctx.eventi.push({ tipo: 'turnoFinito', giocatore: g.id });
   stato.fase = { tipo: 'attesaTiro' };
   stato.usabileUsato = false;
@@ -658,6 +735,7 @@ export function fineTurno(ctx: Contesto, g: Giocatore): void {
       }
       stato.turno++;
       ctx.eventi.push({ tipo: 'nuovoTurno', turno: stato.turno });
+      inizioTurno(ctx);
     }
     const prossimo = stato.giocatori[stato.indiceGiocatore]!;
     if (prossimo.turniDaSaltare <= 0) return;
@@ -669,4 +747,193 @@ export function fineTurno(ctx: Contesto, g: Giocatore): void {
 /** Dove porterebbe un aggiusto (per anteprima e bot): si ferma al primo bivio. */
 export function arrivoConAggiusto(stato: StatoPartita, g: Giocatore, valore: number, aggiusto: number) {
   return anteprimaArrivo(stato, g.posizione, valore + aggiusto);
+}
+
+// ======================= DRAGHI =======================
+
+export function definizioneDrago(stato: StatoPartita, id: string): DefinizioneDrago | undefined {
+  return stato.contenuti.draghi.find((d) => d.id === id);
+}
+
+/** Trasformazione del Drago del Reame, se è già comparso. */
+export function reameAttivo(stato: StatoPartita) {
+  return stato.reame ? definizioneDrago(stato, stato.reame.drago)?.reame : undefined;
+}
+
+function moltiplicatoreOro(stato: StatoPartita): number {
+  const r = reameAttivo(stato);
+  return r?.tipo === 'oro' ? r.moltiplicatore : 1;
+}
+
+/**
+ * Draghi di cui il giocatore può iniziare la sfida su questo Santuario: drago comparso,
+ * Santuario acceso da lui, sfida non ancora completata, nessuna altra sfida in corso, Monete per il costo.
+ */
+export function sfideDisponibili(stato: StatoPartita, g: Giocatore, casella: string): string[] {
+  if (g.sfida !== null) return [];
+  return stato.draghi
+    .filter((d) => d.comparso && d.santuari.includes(casella) && !g.sfideCompletate.includes(d.id))
+    .filter((d) => g.monete >= (definizioneDrago(stato, d.id)?.costo ?? 0))
+    .map((d) => d.id);
+}
+
+/** Scelta già controllata: inizia la sfida (pagando il costo) oppure nessuna. Poi il turno finisce. */
+export function scegliSfida(ctx: Contesto, g: Giocatore, drago: string | null): void {
+  if (drago !== null) {
+    const costo = definizioneDrago(ctx.stato, drago)?.costo ?? 0;
+    cambiaMonete(ctx, g, -costo);
+    g.sfida = { drago, tiri: [] };
+    ctx.eventi.push({ tipo: 'sfidaIniziata', giocatore: g.id, drago, costo });
+  }
+  fineTurno(ctx, g);
+}
+
+/** Un tiro di movimento col dado base conta per la sfida in corso (i dadi speciali no). */
+function registraTiroSfida(ctx: Contesto, g: Giocatore, valore: number, dado: string): void {
+  const regole = ctx.stato.contenuti.regole;
+  if (g.sfida === null || dado !== `d${regole.dadoBase}`) return;
+  const def = definizioneDrago(ctx.stato, g.sfida.drago);
+  if (!def) {
+    g.sfida = null;
+    return;
+  }
+  g.sfida.tiri.push(valore);
+  const esito = esitoSfida(def.sfida, g.sfida.tiri, regole.draghi.tiriSfida, regole.dadoBase);
+  ctx.eventi.push({ tipo: 'sfidaTiro', giocatore: g.id, drago: def.id, tiri: [...g.sfida.tiri], esito });
+  if (esito === 'inCorso') return;
+  g.sfida = null;
+  if (esito === 'fallita') {
+    ctx.eventi.push({ tipo: 'sfidaFallita', giocatore: g.id, drago: def.id });
+    return;
+  }
+  g.sfideCompletate.push(def.id);
+  ctx.eventi.push({ tipo: 'sfidaRiuscita', giocatore: g.id, drago: def.id });
+  cambiaGloria(ctx, g, regole.draghi.gloriaSfida);
+  if (def.statistica) cambiaStatistica(ctx, g, def.statistica, 1);
+  else g.premiInSospeso.push({ tipo: 'statistica' });
+  g.premiInSospeso.push({ tipo: 'reliquiaDrago', drago: def.id });
+}
+
+/** Offre le reliquie del drago che nessuno ha ancora. False se non ne restano. */
+function offriReliquiaDrago(ctx: Contesto, g: Giocatore, drago: string): boolean {
+  const prese = new Set(ctx.stato.giocatori.flatMap((x) => x.reliquie));
+  const opzioni = ctx.stato.contenuti.reliquie.filter((r) => r.drago === drago && !prese.has(r.id)).map((r) => r.id);
+  if (opzioni.length === 0) return false;
+  ctx.stato.fase = { tipo: 'sceltaReliquia', opzioni };
+  ctx.eventi.push({ tipo: 'reliquiaOfferta', giocatore: g.id, opzioni });
+  return true;
+}
+
+/** Premio "+1 a scelta": la statistica è già controllata. */
+export function scegliStatistica(ctx: Contesto, g: Giocatore, statistica: Statistica): void {
+  cambiaStatistica(ctx, g, statistica, 1);
+  fineTurno(ctx, g);
+}
+
+/** Inizio di un nuovo turno: il vento del Reame, poi i draghi che compaiono adesso. */
+function inizioTurno(ctx: Contesto): void {
+  const stato = ctx.stato;
+  const r = reameAttivo(stato);
+  if (r?.tipo === 'vento') {
+    for (const g of stato.giocatori) {
+      const passi = ctx.rng.intero(0, 1) === 0 ? -r.passi : r.passi;
+      ctx.eventi.push({ tipo: 'vento', giocatore: g.id, passi });
+      if (passi < 0) indietreggia(ctx, g, -passi);
+      else
+        for (let i = 0; i < passi; i++) {
+          const opzioni = successiviAttuali(stato, g.posizione);
+          passoAvanti(ctx, g, opzioni[ctx.rng.intero(0, opzioni.length - 1)]!);
+        }
+    }
+  }
+  for (const d of stato.draghi) {
+    if (!d.comparso && d.turno <= stato.turno) compareDrago(ctx, d);
+  }
+}
+
+function compareDrago(ctx: Contesto, d: DragoInPartita): void {
+  const stato = ctx.stato;
+  const quanti = ctx.rng.intero(stato.contenuti.regole.draghi.santuari.min, stato.contenuti.regole.draghi.santuari.max);
+  const santuari = Object.values(stato.mappa.caselle)
+    .filter((c) => c.tipo === 'santuario')
+    .map((c) => c.id);
+  d.santuari = mescola(ctx.rng, santuari).slice(0, quanti);
+  d.comparso = true;
+  ctx.eventi.push({ tipo: 'dragoComparso', drago: d.id, santuari: [...d.santuari], reame: d.reame });
+  if (d.reame) applicaReame(ctx, d.id);
+}
+
+/** Il Drago del Reame trasforma la mappa fino alla fine. */
+function applicaReame(ctx: Contesto, drago: string): void {
+  const stato = ctx.stato;
+  const def = definizioneDrago(stato, drago);
+  if (!def) return;
+  const reame = { drago, bivi: [] as string[], ghiaccio: [] as string[], chiuse: [] as { da: string; verso: string }[], scoperte: [stato.mappa.partenza] };
+  stato.reame = reame;
+  const caselle = Object.values(stato.mappa.caselle);
+  const normali = () => mescola(ctx.rng, caselle.filter((c) => c.tipo === 'normale').map((c) => c.id));
+  const bivi = () => mescola(ctx.rng, caselle.filter((c) => c.successivi.length > 1).map((c) => c.id));
+  const cambiate: { id: string; tipo: Casella['tipo'] }[] = [];
+  const cambia = (id: string, tipo: Casella['tipo']) => {
+    stato.mappa.caselle[id]!.tipo = tipo;
+    cambiate.push({ id, tipo });
+  };
+  const aperte: string[] = [];
+  const t = def.reame;
+  switch (t.tipo) {
+    case 'brace':
+      for (const id of normali().slice(0, t.caselle)) cambia(id, 'sfortuna');
+      break;
+    case 'rigoglio':
+      for (const id of normali().slice(0, t.caselle)) cambia(id, 'fortuna');
+      break;
+    case 'maree':
+      reame.bivi = bivi().slice(0, t.bivi);
+      break;
+    case 'ghiaccio':
+      reame.ghiaccio = normali()
+        .filter((id) => stato.mappa.caselle[id]!.successivi.length === 1)
+        .slice(0, t.caselle);
+      break;
+    case 'frana':
+      for (const s of stato.mappa.scorciatoie) {
+        if (!stato.scorciatoieAperte.includes(s.id)) {
+          stato.scorciatoieAperte.push(s.id);
+          aperte.push(s.id);
+        }
+      }
+      for (const id of bivi().slice(0, t.crolli)) {
+        const strade = stato.mappa.caselle[id]!.successivi;
+        // Crolla una strada che non è la prima: la prima resta sempre percorribile.
+        reame.chiuse.push({ da: id, verso: strade[ctx.rng.intero(1, strade.length - 1)]! });
+      }
+      break;
+    case 'vento':
+      for (const id of normali().slice(0, t.portali)) {
+        const destinazione = avantiSullaStrada(stato, id, 8);
+        if (destinazione === id) continue;
+        cambia(id, 'portale');
+        stato.mappa.caselle[id]!.portale = { destinazione, prezzo: 1 };
+      }
+      break;
+    case 'oro':
+    case 'ombra':
+      break;
+  }
+  ctx.eventi.push({
+    tipo: 'trasformazione',
+    drago,
+    caselle: cambiate,
+    ghiaccio: [...reame.ghiaccio],
+    bivi: [...reame.bivi],
+    crolli: reame.chiuse.map((c) => ({ ...c })),
+    scorciatoie: aperte,
+  });
+}
+
+/** Casella a `passi` passi in avanti seguendo sempre la prima strada. */
+function avantiSullaStrada(stato: StatoPartita, da: string, passi: number): string {
+  let posizione = da;
+  for (let i = 0; i < passi; i++) posizione = casellaObbligatoria(stato.mappa, posizione).successivi[0]!;
+  return posizione;
 }

@@ -1,4 +1,4 @@
-import type { DefinizioneCreatura, DefinizioneEvento, Effetto, EffettoReliquia } from '../engine/tipi.ts';
+import type { CondizioneTiro, DefinizioneCreatura, DefinizioneEvento, Effetto, EffettoReliquia, SfidaDrago } from '../engine/tipi.ts';
 import { formatta, testi } from '../i18n/testi.ts';
 
 /** Testo breve di un effetto, es. "+2 Monete" o "indietro di 3". */
@@ -46,7 +46,40 @@ export function descriviReliquia(e: EffettoReliquia): string {
     case 'scontoNegozio':
     case 'scontoFuga':
       return formatta(t[e.tipo], { valore: e.valore });
+    case 'ritiro':
+      return formatta(t.ritiro, { volte: e.volte });
   }
+}
+
+/** Testo della sfida di un drago, es. "Nei prossimi 3 tiri: somma almeno 22". */
+export function descriviSfida(s: SfidaDrago, tiri: number): string {
+  const t = testi.sfide;
+  const condizione = (c: CondizioneTiro) =>
+    'parita' in c ? t[c.parita] : c.da === c.a ? String(c.da) : formatta(t.intervallo, { da: c.da, a: c.a });
+  let testo: string;
+  switch (s.tipo) {
+    case 'somma':
+      testo = s.max >= 12 * tiri ? formatta(t.sommaAlmeno, { min: s.min }) : formatta(t.sommaTra, { min: s.min, max: s.max });
+      break;
+    case 'coppia':
+      testo = formatta(t.coppia, { primo: condizione(s.primo), secondo: condizione(s.secondo) });
+      break;
+    case 'vicini':
+      testo = formatta(t.vicini, { differenza: s.differenza });
+      break;
+    case 'almenoUno':
+      testo = formatta(t.almenoUno, { condizione: condizione(s) });
+      break;
+  }
+  return formatta(t.prefisso, { tiri, testo });
+}
+
+export function nomeDrago(id: string): string {
+  return testi.draghi[id as keyof typeof testi.draghi]?.nome ?? id;
+}
+
+export function descriviReame(id: string): string {
+  return testi.draghi[id as keyof typeof testi.draghi]?.reame ?? '';
 }
 
 export function nomeCreatura(id: string): string {

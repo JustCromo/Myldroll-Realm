@@ -147,12 +147,61 @@ export type EffettoReliquia =
   /** Sconto sui prezzi del negozio (minimo 1 Moneta). */
   | { tipo: 'scontoNegozio'; valore: number }
   /** Sconto sul prezzo della fuga dalle creature. */
-  | { tipo: 'scontoFuga'; valore: number };
+  | { tipo: 'scontoFuga'; valore: number }
+  /** Si può ritirare il dado di movimento `volte` volte per giro (si ricarica al Via). */
+  | { tipo: 'ritiro'; volte: number };
 
 export interface DefinizioneReliquia {
   id: string;
   rara: boolean;
+  /** Reliquia di un drago: si ottiene solo completando la sua sfida. */
+  drago: string | null;
   effetto: EffettoReliquia;
+}
+
+// ---------- draghi ----------
+
+/** Condizione su un singolo tiro: un intervallo oppure pari/dispari. */
+export type CondizioneTiro = { da: number; a: number } | { parita: 'pari' | 'dispari' };
+
+/** Sfida di un drago, valutata sui tiri di movimento col d12 dopo il Santuario. */
+export type SfidaDrago =
+  /** La somma dei tiri tra min e max (compresi). */
+  | { tipo: 'somma'; min: number; max: number }
+  /** Due tiri di fila: il primo rispetta `primo`, quello dopo `secondo`. */
+  | { tipo: 'coppia'; primo: CondizioneTiro; secondo: CondizioneTiro }
+  /** Due tiri di fila con differenza al massimo `differenza`. */
+  | { tipo: 'vicini'; differenza: number }
+  /** Almeno un tiro tra da e a. */
+  | { tipo: 'almenoUno'; da: number; a: number };
+
+/** Come il Drago del Reame trasforma la mappa fino alla fine. */
+export type TrasformazioneReame =
+  /** Caselle normali → Sfortuna (Brace); ogni Sfortuna brucia anche delle Monete. */
+  | { tipo: 'brace'; caselle: number; moneteBruciate: number }
+  /** Alcuni bivi si chiudono nei turni pari (resta solo la prima strada). */
+  | { tipo: 'maree'; bivi: number }
+  /** A ogni nuovo turno il vento sposta tutti di ±passi; caselle normali → Portali. */
+  | { tipo: 'vento'; passi: number; portali: number }
+  /** Si aprono tutte le scorciatoie; alcuni bivi perdono una strada per sempre. */
+  | { tipo: 'frana'; crolli: number }
+  /** Caselle ghiacciate: chi ci si ferma col tiro scivola avanti di una. */
+  | { tipo: 'ghiaccio'; caselle: number }
+  /** Caselle normali → Fortuna; i tiri Fortuna hanno un bonus. */
+  | { tipo: 'rigoglio'; caselle: number; bonus: number }
+  /** Monete guadagnate dalle caselle moltiplicate; prezzi del negozio aumentati (in percento). */
+  | { tipo: 'oro'; moltiplicatore: number; rincaro: number }
+  /** Caselle coperte: si scopre cosa sono solo arrivandoci (solo grafica e bot). */
+  | { tipo: 'ombra' };
+
+export interface DefinizioneDrago {
+  id: string;
+  /** Statistica che sale di 1 completando la sfida; null = a scelta. */
+  statistica: Statistica | null;
+  /** Monete da pagare per iniziare la sfida. */
+  costo: number;
+  sfida: SfidaDrago;
+  reame: TrasformazioneReame;
 }
 
 /** Numeri delle regole, tutti nel file dati per il bilanciamento. */
@@ -168,6 +217,15 @@ export interface Regole {
   fulmine: { monete: number };
   creature: { fuga: number };
   reliquie: { massimo: number; offerte: number };
+  draghi: {
+    perPartita: number;
+    /** Turni di comparsa per una partita di `turniRiferimento` turni (si scalano in proporzione). */
+    comparsa: number[];
+    turniRiferimento: number;
+    santuari: { min: number; max: number };
+    tiriSfida: number;
+    gloriaSfida: number;
+  };
 }
 
 /** Peso di ogni usabile nei negozi di un'area (mancante = 1, 0 = mai). */
@@ -181,6 +239,7 @@ export interface Contenuti {
   assortimento: Assortimento;
   creature: DefinizioneCreatura[];
   reliquie: DefinizioneReliquia[];
+  draghi: DefinizioneDrago[];
 }
 
 // ---------- stato ----------
@@ -211,6 +270,14 @@ export interface Giocatore {
   reliquie: string[];
   /** Creature battute (titolo Cacciatore). */
   creatureBattute: number;
+  /** Sfida di un drago in corso: i tiri d12 di movimento fatti finora. */
+  sfida: { drago: string; tiri: number[] } | null;
+  /** Draghi di cui ha completato la sfida (titolo Devoto). */
+  sfideCompletate: string[];
+  /** Ritiri del dado già usati in questo giro. */
+  ritiriUsati: number;
+  /** Premi da scegliere a fine turno (statistica a scelta, reliquia del drago). */
+  premiInSospeso: PremioInSospeso[];
   turniDaSaltare: number;
   /** Caselle percorse in avanti in tutta la partita (titolo Viaggiatore). */
   casellePercorse: number;
@@ -220,12 +287,14 @@ export interface Giocatore {
   viaDaRipassare: boolean;
 }
 
+export type PremioInSospeso = { tipo: 'statistica' } | { tipo: 'reliquiaDrago'; drago: string };
+
 export type MotivoMovimento = 'tiro' | 'effetto';
 
 export type Fase =
   | { tipo: 'attesaTiro' }
   /** Dopo il tiro: si può correggere il risultato con gli aggiusti di Astuzia. */
-  | { tipo: 'sceltaAggiusto'; valore: number }
+  | { tipo: 'sceltaAggiusto'; valore: number; dado: string; facce: number; quanti: number; ritiro: boolean }
   /** Passando su un Negozio durante il movimento del tiro. */
   | { tipo: 'negozio'; offerte: string[]; comprati: string[]; passiRimanenti: number }
   | { tipo: 'sceltaBivio'; passiRimanenti: number; opzioni: string[]; motivo: MotivoMovimento }
@@ -235,7 +304,35 @@ export type Fase =
   | { tipo: 'sceltaCreatura'; creatura: string }
   /** Scegliere una reliquia fra quelle pescate (o nessuna). */
   | { tipo: 'sceltaReliquia'; opzioni: string[] }
+  /** Fermo su un Santuario acceso: accettare la sfida di uno dei draghi (o nessuna). */
+  | { tipo: 'sceltaSantuario'; draghi: string[] }
+  /** Premio "+1 a scelta" (Drago dell'Ombra). */
+  | { tipo: 'sceltaStatistica' }
   | { tipo: 'finita' };
+
+export interface DragoInPartita {
+  id: string;
+  /** Turno in cui compare. */
+  turno: number;
+  comparso: boolean;
+  /** Il terzo: trasforma la mappa. */
+  reame: boolean;
+  /** Santuari accesi da questo drago. */
+  santuari: string[];
+}
+
+/** Cambiamenti della mappa fatti dal Drago del Reame. */
+export interface StatoReame {
+  drago: string;
+  /** Bivi che si chiudono nei turni pari (Marea). */
+  bivi: string[];
+  /** Caselle ghiacciate (Gelo). */
+  ghiaccio: string[];
+  /** Strade crollate (Pietra): non si possono più prendere. */
+  chiuse: { da: string; verso: string }[];
+  /** Caselle già scoperte (Ombra). */
+  scoperte: string[];
+}
 
 export interface StatoPartita {
   versione: 1;
@@ -261,6 +358,9 @@ export interface StatoPartita {
   mazziEventi: Partial<Record<Area, string[]>>;
   /** Creature ancora da pescare per ogni area. */
   mazziCreature: Partial<Record<Area, string[]>>;
+  /** I draghi di questa partita, in ordine di comparsa. */
+  draghi: DragoInPartita[];
+  reame: StatoReame | null;
 }
 
 // ---------- azioni ed eventi ----------
@@ -278,10 +378,14 @@ export type Azione =
   | { tipo: 'scegliEvento'; giocatore: string; scelta: SceltaEvento }
   | { tipo: 'scegliPortale'; giocatore: string; usa: boolean }
   | { tipo: 'affrontaCreatura'; giocatore: string; scelta: SceltaCreatura }
+  | { tipo: 'ritira'; giocatore: string }
+  | { tipo: 'scegliSfida'; giocatore: string; drago: string | null }
+  | { tipo: 'scegliStatistica'; giocatore: string; statistica: Statistica }
   /** `reliquia` null = non prenderne nessuna. `scarta` serve solo con le reliquie al massimo. */
   | { tipo: 'scegliReliquia'; giocatore: string; reliquia: string | null; scarta?: string | undefined };
 
 export type SceltaCreatura = 'combatti' | 'fuggi';
+export type EsitoSfida = 'inCorso' | 'riuscita' | 'fallita';
 
 export type EventoGioco =
   | { tipo: 'dadoTirato'; giocatore: string; dado: string; facce: number; tiri: number[]; valore: number }
@@ -326,6 +430,26 @@ export type EventoGioco =
   | { tipo: 'reliquiaRifiutata'; giocatore: string }
   /** Una reliquia ha fatto effetto (prima dell'effetto stesso, per il registro). */
   | { tipo: 'reliquiaAttivata'; giocatore: string; reliquia: string }
+  | { tipo: 'dadoRitirato'; giocatore: string }
+  | { tipo: 'dragoComparso'; drago: string; santuari: string[]; reame: boolean }
+  | {
+      tipo: 'trasformazione';
+      drago: string;
+      /** Caselle che hanno cambiato tipo. */
+      caselle: { id: string; tipo: TipoCasella }[];
+      ghiaccio: string[];
+      bivi: string[];
+      crolli: { da: string; verso: string }[];
+      scorciatoie: string[];
+    }
+  | { tipo: 'santuarioRaggiunto'; giocatore: string; draghi: string[] }
+  | { tipo: 'sfidaIniziata'; giocatore: string; drago: string; costo: number }
+  | { tipo: 'sfidaTiro'; giocatore: string; drago: string; tiri: number[]; esito: EsitoSfida }
+  | { tipo: 'sfidaRiuscita'; giocatore: string; drago: string }
+  | { tipo: 'sfidaFallita'; giocatore: string; drago: string }
+  | { tipo: 'vento'; giocatore: string; passi: number }
+  | { tipo: 'scivolata'; giocatore: string; casella: string }
+  | { tipo: 'braceBrucia'; giocatore: string }
   | { tipo: 'nuovoTurno'; turno: number }
   | { tipo: 'partitaFinita' };
 
@@ -344,6 +468,8 @@ export const CODICI_ERRORE = [
   'nonInVendita',
   'aggiustoNonValido',
   'reliquiaNonValida',
+  'sfidaNonValida',
+  'ritiroNonDisponibile',
 ] as const;
 export type CodiceErrore = (typeof CODICI_ERRORE)[number];
 

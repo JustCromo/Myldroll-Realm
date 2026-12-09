@@ -1,6 +1,6 @@
 import { applicaAzione } from '../engine/partita.ts';
 import { azioneBotSemplice } from '../bots/semplice.ts';
-import type { Azione, Giocatore, RisultatoAzione, SceltaCreatura, SceltaEvento, StatoPartita } from '../engine/tipi.ts';
+import type { Azione, Giocatore, RisultatoAzione, SceltaCreatura, SceltaEvento, Statistica, StatoPartita } from '../engine/tipi.ts';
 
 /**
  * Tiene lo stato della partita in corso per l'interfaccia: inoltra le azioni al motore
@@ -84,6 +84,21 @@ export class Regia {
     return scarta === undefined
       ? { tipo: 'scegliReliquia', giocatore: g.id, reliquia }
       : { tipo: 'scegliReliquia', giocatore: g.id, reliquia, scarta };
+  }
+
+  azioneRitira(): Azione | null {
+    const g = this.#umanoIn('sceltaAggiusto');
+    return g ? { tipo: 'ritira', giocatore: g.id } : null;
+  }
+
+  azioneSfida(drago: string | null): Azione | null {
+    const g = this.#umanoIn('sceltaSantuario');
+    return g ? { tipo: 'scegliSfida', giocatore: g.id, drago } : null;
+  }
+
+  azioneStatistica(statistica: Statistica): Azione | null {
+    const g = this.#umanoIn('sceltaStatistica');
+    return g ? { tipo: 'scegliStatistica', giocatore: g.id, statistica } : null;
   }
 
   azioneEsciNegozio(): Azione | null {

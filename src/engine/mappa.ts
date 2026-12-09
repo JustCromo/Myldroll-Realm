@@ -12,13 +12,21 @@ export function casellaObbligatoria(mappa: Mappa, id: string): Casella {
   return casella;
 }
 
-/** Strade che partono da una casella adesso: quelle fisse più le scorciatoie già aperte. */
+/**
+ * Strade che partono da una casella adesso: quelle fisse più le scorciatoie già aperte,
+ * meno quelle chiuse dal Drago del Reame (strade crollate; bivi delle maree nei turni pari).
+ * La prima strada fissa resta sempre percorribile.
+ */
 export function successiviAttuali(stato: StatoPartita, id: string): string[] {
   const casella = casellaObbligatoria(stato.mappa, id);
+  const reame = stato.reame;
+  if (reame && reame.bivi.includes(id) && stato.turno % 2 === 0) return [casella.successivi[0]!];
   const aperte = stato.mappa.scorciatoie
     .filter((s) => s.da === id && stato.scorciatoieAperte.includes(s.id))
     .map((s) => s.verso);
-  return [...casella.successivi, ...aperte];
+  const tutte = [...casella.successivi, ...aperte];
+  if (!reame || reame.chiuse.length === 0) return tutte;
+  return tutte.filter((v, i) => i === 0 || !reame.chiuse.some((c) => c.da === id && c.verso === v));
 }
 
 /** Prima casella da cui si arriva a `id` (strade fisse o scorciatoie aperte), in ordine di mappa. */

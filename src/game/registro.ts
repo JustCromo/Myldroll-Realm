@@ -1,6 +1,6 @@
 import type { EventoGioco, StatoPartita } from '../engine/tipi.ts';
 import { formatta, testi } from '../i18n/testi.ts';
-import { nomeCreatura, nomeReliquia, nomeUsabile } from './descrizioni.ts';
+import { nomeCreatura, nomeDrago, nomeReliquia, nomeUsabile } from './descrizioni.ts';
 
 /** Riga del registro per un evento del motore, o null se l'evento non va scritto. */
 export function rigaRegistro(e: EventoGioco, stato: StatoPartita): string | null {
@@ -103,6 +103,28 @@ export function rigaRegistro(e: EventoGioco, stato: StatoPartita): string | null
       return formatta(t.reliquiaRifiutata, { nome });
     case 'reliquiaAttivata':
       return formatta(t.reliquiaAttivata, { nome, reliquia: nomeReliquia(e.reliquia) });
+    case 'dadoRitirato':
+      return formatta(t.dadoRitirato, { nome });
+    case 'dragoComparso':
+      return formatta(e.reame ? t.dragoComparsoReame : t.dragoComparso, { drago: nomeDrago(e.drago) });
+    case 'trasformazione':
+      return formatta(t.trasformazione, { drago: nomeDrago(e.drago) });
+    case 'santuarioRaggiunto':
+      return formatta(t.santuarioRaggiunto, { nome });
+    case 'sfidaIniziata':
+      return formatta(t.sfidaIniziata, { nome, drago: nomeDrago(e.drago) });
+    case 'sfidaTiro':
+      return formatta(t.sfidaTiro, { drago: nomeDrago(e.drago), tiri: e.tiri.join(', ') });
+    case 'sfidaRiuscita':
+      return formatta(t.sfidaRiuscita, { nome, drago: nomeDrago(e.drago) });
+    case 'sfidaFallita':
+      return formatta(t.sfidaFallita, { nome, drago: nomeDrago(e.drago) });
+    case 'vento':
+      return formatta(t.vento, { nome, passi: e.passi > 0 ? `+${e.passi}` : e.passi });
+    case 'scivolata':
+      return formatta(t.scivolata, { nome });
+    case 'braceBrucia':
+      return formatta(t.braceBrucia, { nome });
     case 'nuovoTurno':
       return formatta(t.nuovoTurno, { turno: e.turno });
     default:
