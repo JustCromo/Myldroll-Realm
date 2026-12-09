@@ -3,14 +3,18 @@ import { Generatore } from './casuale.ts';
 import { leggiAzione } from './azioni.ts';
 import { casellaObbligatoria } from './mappa.ts';
 import {
+  affrontaCreatura,
   compra,
+  costoFuga,
   definizioneUsabile,
   eDado,
   ePrimo,
   esciNegozio,
   muovi,
   muoviConAggiusto,
+  prezzoPer,
   risolviEvento,
+  scegliReliquia,
   tira,
   usaPortale,
   usaUsabile,
@@ -88,6 +92,8 @@ export function nuovaPartita(config: ConfigPartita, seme: number): StatoPartita 
       usabili: [],
       aggiusti: stat,
       moneteSpese: 0,
+      reliquie: [],
+      creatureBattute: 0,
       turniDaSaltare: 0,
       casellePercorse: 0,
       storia: [],
@@ -101,6 +107,7 @@ export function nuovaPartita(config: ConfigPartita, seme: number): StatoPartita 
     trappole: [],
     usabileUsato: false,
     mazziEventi: {},
+    mazziCreature: {},
   };
 }
 
@@ -146,13 +153,19 @@ export function applicaAzione(stato: StatoPartita, datiAzione: unknown): Risulta
       if (!usaUsabile(ctx, g, azione.usabile, azione.bersaglio)) return rifiuta('usabileNonUsabile');
       break;
     case 'compra': {
-      const costo = definizioneUsabile(nuovo, azione.usabile)?.prezzo;
-      if (costo === null || costo === undefined) return rifiuta('nonInVendita');
+      const costo = prezzoPer(nuovo, g, azione.usabile);
+      if (costo === null) return rifiuta('nonInVendita');
       compra(ctx, g, azione.usabile, costo);
       break;
     }
     case 'esciNegozio':
       esciNegozio(ctx, g);
+      break;
+    case 'affrontaCreatura':
+      affrontaCreatura(ctx, g, azione.scelta);
+      break;
+    case 'scegliReliquia':
+      scegliReliquia(ctx, g, azione.reliquia, azione.scarta);
       break;
   }
 
@@ -202,14 +215,26 @@ function controlla(stato: StatoPartita, g: Giocatore, azione: Azione): CodiceErr
       if (fase.tipo !== 'negozio') return 'faseSbagliata';
       if (!fase.offerte.includes(azione.usabile) || fase.comprati.includes(azione.usabile)) return 'nonInVendita';
       const def = definizioneUsabile(stato, azione.usabile);
-      if (!def || def.prezzo === null) return 'nonInVendita';
+      const costo = prezzoPer(stato, g, azione.usabile);
+      if (!def || costo === null) return 'nonInVendita';
       if (def.tipo === 'fulmine' && ePrimo(stato, g)) return 'nonInVendita';
       if (g.usabili.length >= stato.contenuti.regole.maxUsabili) return 'inventarioPieno';
-      if (g.monete < def.prezzo) return 'moneteInsufficienti';
+      if (g.monete < costo) return 'moneteInsufficienti';
       return null;
     }
     case 'esciNegozio':
       return fase.tipo === 'negozio' ? null : 'faseSbagliata';
+    case 'affrontaCreatura':
+      if (fase.tipo !== 'sceltaCreatura') return 'faseSbagliata';
+      return azione.scelta === 'fuggi' && g.monete < costoFuga(stato, g) ? 'moneteInsufficienti' : null;
+    case 'scegliReliquia': {
+      if (fase.tipo !== 'sceltaReliquia') return 'faseSbagliata';
+      if (azione.reliquia === null) return azione.scarta === undefined ? null : 'reliquiaNonValida';
+      if (!fase.opzioni.includes(azione.reliquia)) return 'reliquiaNonValida';
+      const pieno = g.reliquie.length >= stato.contenuti.regole.reliquie.massimo;
+      if (!pieno) return azione.scarta === undefined ? null : 'reliquiaNonValida';
+      return azione.scarta !== undefined && g.reliquie.includes(azione.scarta) ? null : 'reliquiaNonValida';
+    }
   }
 }
 

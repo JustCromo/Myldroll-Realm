@@ -3,9 +3,27 @@
   "statisticaIniziale": 1,
   "statisticaMassima": 5,
   "maxUsabili": 3,
-  "via": { "gloria": 3, "monete": 5 },
-  "leva": { "monete": 3 },
-  "negozio": { "offerte": 3 },
-  "trappola": { "monete": 5 },
-  "fulmine": { "monete": 6 }
+  "via": {
+    "gloria": 3,
+    "monete": 5
+  },
+  "leva": {
+    "monete": 3
+  },
+  "negozio": {
+    "offerte": 3
+  },
+  "trappola": {
+    "monete": 5
+  },
+  "fulmine": {
+    "monete": 6
+  },
+  "creature": {
+    "fuga": 4
+  },
+  "reliquie": {
+    "massimo": 5,
+    "offerte": 3
+  }
 }

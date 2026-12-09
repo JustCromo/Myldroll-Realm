@@ -12,7 +12,8 @@
     "usabileNonUsabile": "Ora questo oggetto non ha effetto.",
     "inventarioPieno": "Hai già il numero massimo di oggetti.",
     "nonInVendita": "Questo oggetto non è in vendita qui.",
-    "aggiustoNonValido": "Aggiusto non valido."
+    "aggiustoNonValido": "Aggiusto non valido.",
+    "reliquiaNonValida": "Scelta della reliquia non valida."
   },
   "impostazioni": {
     "titolo": "Nuova partita",
@@ -30,9 +31,16 @@
       "turniNonValidi": "I turni devono essere un numero intero da 1 a 200.",
       "semeNonValido": "Il seme deve essere un numero intero da 0 a 4294967295.",
       "tipoNonValido": "Ogni posto deve essere Giocatore o Bot.",
-      "avatarNonValido": "Scegli un avatar diverso per ogni posto."
+      "avatarNonValido": "Scegli un avatar diverso per ogni posto.",
+      "velocitaNonValida": "Scegli una velocità tra quelle proposte."
     },
-    "avatar": "Avatar"
+    "avatar": "Avatar",
+    "velocita": "Velocità delle animazioni",
+    "velocitaOpzioni": {
+      "lenta": "Lenta",
+      "normale": "Normale",
+      "veloce": "Veloce"
+    }
   },
   "partita": {
     "turno": "Turno {turno} / {totale}",
@@ -56,9 +64,10 @@
     "aggiusti": "Aggiusti {n}",
     "sceltaAggiusto": "{nome}, hai tirato {valore}: vuoi aggiustare?",
     "aggiustoNessuno": "Vai di {passi}",
-    "statistiche": "Forza {forza}  ·  Fortuna {fortuna}  ·  Astuzia {astuzia}",
+    "statistiche": "Forza {forza} · Fortuna {fortuna} · Astuzia {astuzia} · Reliquie {reliquie}",
     "sceltaBersaglio": "{nome}, con chi scambi posto?",
-    "annulla": "Annulla"
+    "annulla": "Annulla",
+    "scheda": "Clicca un giocatore per vedere oggetti e reliquie"
   },
   "caselle": {
     "normale": "Normale",
@@ -119,7 +128,17 @@
     "scambio": "{nome} scambia posto con {altro}",
     "fulmine": "Il fulmine di {nome} colpisce {colpiti}",
     "statisticaPiu": "{nome}: {statistica} +{n} ({totale})",
-    "statisticaMeno": "{nome}: {statistica} -{n} ({totale})"
+    "statisticaMeno": "{nome}: {statistica} -{n} ({totale})",
+    "creaturaIncontrata": "{nome} incontra: {creatura}",
+    "tiroCreaturaRiuscito": "Scontro: {dado} + {bonus} = {totale} su {soglia}: vinto",
+    "tiroCreaturaFallito": "Scontro: {dado} + {bonus} = {totale} su {soglia}: perso",
+    "fuga": "{nome} paga {monete} Monete e scappa",
+    "creaturaBattuta": "{nome} batte {creatura}",
+    "reliquiaOfferta": "{nome} trova delle reliquie",
+    "reliquiaOttenuta": "{nome} prende la reliquia {reliquia}",
+    "reliquiaScartata": "{nome} lascia la reliquia {reliquia}",
+    "reliquiaRifiutata": "{nome} non prende reliquie",
+    "reliquiaAttivata": "Reliquia di {nome}: {reliquia}"
   },
   "evento": {
     "sicura": "Sicura",
@@ -146,7 +165,9 @@
     "nulla": "nessun effetto",
     "separatore": ", ",
     "statisticaPiu": "+{n} {statistica}",
-    "statisticaMeno": "-{n} {statistica}"
+    "statisticaMeno": "-{n} {statistica}",
+    "reliquia": "una reliquia",
+    "reliquiaRara": "una reliquia (anche rara)"
   },
   "rarita": {
     "comune": "comune",
@@ -284,5 +305,101 @@
     "scambio": "Scambi posizione con un giocatore.",
     "portaleTascabile": "Ti porta alla Leva o al Santuario più vicino davanti a te.",
     "fulmine": "Chi è primo in Gloria perde 6 Monete."
+  },
+  "creatura": {
+    "titolo": "Una creatura: {nome}",
+    "soglia": "Serve {soglia} con d12 + {bonus} (Forza e reliquie): {percentuale}% di riuscita",
+    "premio": "Se vinci: {premio}",
+    "sconfitta": "Se perdi: {penalita}",
+    "reliquiaPossibile": "{percentuale}% di trovare una reliquia",
+    "combatti": "Combatti",
+    "fuggi": "Scappa ({monete} Monete)",
+    "fuggiGratis": "Scappa",
+    "rara": "Creatura rara"
+  },
+  "reliquia": {
+    "titolo": "Scegli una reliquia",
+    "sottotitolo": "Le reliquie restano per tutta la partita. Ne puoi tenere al massimo {max}.",
+    "pieno": "Hai già {max} reliquie: scegli quale lasciare.",
+    "prendi": "Prendi",
+    "lascia": "Lascia {reliquia}",
+    "nessuna": "Non prendo niente",
+    "rara": "Rara"
+  },
+  "effettiReliquia": {
+    "bonusTiro": "+{valore} ai tiri {contesto}",
+    "moneteSuTiro": "Quando tiri {faccia} per muoverti prendi {monete} Monete",
+    "aggiustiExtra": "+{valore} aggiusti di Astuzia",
+    "moneteNegozio": "+{monete} Monete quando passi da un Negozio senza comprare",
+    "gloriaCreatura": "+{valore} Gloria per ogni creatura battuta",
+    "moneteCreatura": "+{valore} Monete per ogni creatura battuta",
+    "moneteVia": "+{valore} Monete quando passi dal Via",
+    "scontoNegozio": "Al Negozio tutto costa {valore} in meno (minimo 1)",
+    "scontoFuga": "Scappare dalle creature costa {valore} Monete in meno"
+  },
+  "contestiBonus": {
+    "creatura": "contro le creature",
+    "fortuna": "Fortuna",
+    "sfortuna": "Sfortuna (meno danni)",
+    "evento": "degli eventi rischiosi"
+  },
+  "scheda": {
+    "titolo": "{nome}",
+    "usabili": "Oggetti",
+    "reliquie": "Reliquie",
+    "nessuno": "nessuno",
+    "chiudi": "Clicca per chiudere",
+    "creature": "Creature battute: {n}"
+  },
+  "nomiCreature": {
+    "cinghialino": "Cinghialino",
+    "vespeGiganti": "Vespe giganti",
+    "lupoGrigio": "Lupo grigio",
+    "folletto": "Folletto dispettoso",
+    "cervoAntico": "Cervo antico",
+    "ranocchione": "Ranocchione",
+    "sanguisughe": "Sanguisughe",
+    "fuocoFatuo": "Fuoco fatuo",
+    "coccodrillo": "Coccodrillo",
+    "stregaDellaNebbia": "Strega della nebbia",
+    "pipistrelli": "Pipistrelli",
+    "golemDiSasso": "Golem di sasso",
+    "grifone": "Grifone",
+    "caproneRupestre": "Caprone rupestre",
+    "viverna": "Viverna",
+    "granchioDiCristallo": "Granchio di cristallo",
+    "serpeDAcqua": "Serpe d'acqua",
+    "ondina": "Ondina",
+    "anguillaAbissale": "Anguilla abissale",
+    "leviatano": "Leviatano",
+    "automaRotto": "Automa rotto",
+    "guardianoDiPietra": "Guardiano di pietra",
+    "spettro": "Spettro",
+    "sciameDiRuggine": "Sciame di ruggine",
+    "colossoAddormentato": "Colosso addormentato"
+  },
+  "nomiReliquie": {
+    "ferroDiCavallo": "Ferro di cavallo",
+    "quadrifoglio": "Quadrifoglio",
+    "bussolaIncrinata": "Bussola incrinata",
+    "borsaBucata": "Borsa bucata al contrario",
+    "cornoDaCaccia": "Corno da caccia",
+    "zannaDiLupo": "Zanna di lupo",
+    "scarpeLeggere": "Scarpe leggere",
+    "trifoglioSecco": "Trifoglio secco",
+    "amuletoDiSale": "Amuleto di sale",
+    "lanternaDiLucciole": "Lanterna di lucciole",
+    "salvadanaio": "Salvadanaio",
+    "tesseraDelMercante": "Tessera del mercante",
+    "sacchettoDiPelle": "Sacchetto di pelle",
+    "monetaDimenticata": "Moneta dimenticata",
+    "mappaStrappata": "Mappa strappata",
+    "coronaDiMuschio": "Corona di muschio",
+    "spadaRunica": "Spada runica",
+    "sigilloDelMercante": "Sigillo del mercante",
+    "coppaDiCristallo": "Coppa di cristallo",
+    "astrolabio": "Astrolabio",
+    "occhioDiPietra": "Occhio di pietra",
+    "forzierePiccolo": "Forziere piccolo"
   }
 }

@@ -64,7 +64,7 @@
     },
     {
       "id": "c6",
-      "tipo": "normale",
+      "tipo": "creatura",
       "area": "paludi",
       "successivi": [
         "c7"
@@ -190,7 +190,7 @@
     },
     {
       "id": "c18",
-      "tipo": "normale",
+      "tipo": "creatura",
       "area": "cascate",
       "successivi": [
         "c19"
@@ -334,7 +334,7 @@
     },
     {
       "id": "r3",
-      "tipo": "normale",
+      "tipo": "creatura",
       "area": "paludi",
       "successivi": [
         "c13"

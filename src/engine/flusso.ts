@@ -7,8 +7,10 @@ import { Generatore } from './casuale.ts';
 import { anteprimaArrivo, casellaObbligatoria, piuVicinaAvanti, primoPrecedente, successiviAttuali } from './mappa.ts';
 import type {
   Area,
+  ContestoBonus,
   DefinizioneUsabile,
   Effetto,
+  EffettoReliquia,
   EventoGioco,
   Giocatore,
   MotivoMovimento,
@@ -42,9 +44,52 @@ export function ePrimo(stato: StatoPartita, g: Giocatore): boolean {
   return g.gloria >= Math.max(...stato.giocatori.map((x) => x.gloria));
 }
 
-/** Prezzo di un usabile al negozio (null = non si vende). */
-export function prezzo(stato: StatoPartita, id: string): number | null {
-  return definizioneUsabile(stato, id)?.prezzo ?? null;
+// ======================= RELIQUIE (effetti passivi) =======================
+
+/** Reliquie del giocatore con un effetto di quel tipo, nell'ordine in cui le ha prese. */
+export function reliquieCon<T extends EffettoReliquia['tipo']>(
+  stato: StatoPartita,
+  g: Giocatore,
+  tipo: T,
+): { id: string; effetto: Extract<EffettoReliquia, { tipo: T }> }[] {
+  return g.reliquie.flatMap((id) => {
+    const r = stato.contenuti.reliquie.find((x) => x.id === id);
+    return r && r.effetto.tipo === tipo ? [{ id, effetto: r.effetto as Extract<EffettoReliquia, { tipo: T }> }] : [];
+  });
+}
+
+/** Somma del campo `valore` delle reliquie di quel tipo. */
+function sommaValori(stato: StatoPartita, g: Giocatore, tipo: 'aggiustiExtra' | 'gloriaCreatura' | 'moneteCreatura' | 'moneteVia' | 'scontoNegozio' | 'scontoFuga'): number {
+  return reliquieCon(stato, g, tipo).reduce((a, r) => a + r.effetto.valore, 0);
+}
+
+/** Bonus delle reliquie ai tiri di quel tipo. */
+export function bonusReliquie(stato: StatoPartita, g: Giocatore, contesto: ContestoBonus): number {
+  return reliquieCon(stato, g, 'bonusTiro')
+    .filter((r) => r.effetto.contesto === contesto)
+    .reduce((a, r) => a + r.effetto.valore, 0);
+}
+
+/** Aggiusti massimi: Astuzia più le reliquie. */
+export function maxAggiusti(stato: StatoPartita, g: Giocatore): number {
+  return g.astuzia + sommaValori(stato, g, 'aggiustiExtra');
+}
+
+/** Prezzo di un usabile per questo giocatore (sconti delle reliquie, minimo 1); null = non si vende. */
+export function prezzoPer(stato: StatoPartita, g: Giocatore, id: string): number | null {
+  const base = definizioneUsabile(stato, id)?.prezzo;
+  if (base === null || base === undefined) return null;
+  return Math.max(1, base - sommaValori(stato, g, 'scontoNegozio'));
+}
+
+/** Monete per fuggire da una creatura. */
+export function costoFuga(stato: StatoPartita, g: Giocatore): number {
+  return Math.max(0, stato.contenuti.regole.creature.fuga - sommaValori(stato, g, 'scontoFuga'));
+}
+
+/** Bonus totale al tiro contro una creatura (Forza + reliquie). */
+export function bonusCreatura(stato: StatoPartita, g: Giocatore): number {
+  return g.forza + bonusReliquie(stato, g, 'creatura');
 }
 
 // ======================= TIRO E AGGIUSTI =======================
@@ -67,6 +112,11 @@ export function tira(ctx: Contesto, g: Giocatore, idDado: string | undefined): v
   const tiri = Array.from({ length: quanti }, () => ctx.rng.dado(facce));
   const valore = tiri.reduce((a, b) => a + b, 0);
   ctx.eventi.push({ tipo: 'dadoTirato', giocatore: g.id, dado, facce, tiri, valore });
+  for (const r of reliquieCon(ctx.stato, g, 'moneteSuTiro')) {
+    if (r.effetto.faccia !== valore) continue;
+    ctx.eventi.push({ tipo: 'reliquiaAttivata', giocatore: g.id, reliquia: r.id });
+    cambiaMonete(ctx, g, r.effetto.monete);
+  }
 
   if (g.aggiusti > 0) {
     ctx.stato.fase = { tipo: 'sceltaAggiusto', valore };
@@ -131,8 +181,13 @@ function passoAvanti(ctx: Contesto, g: Giocatore, prossima: string): void {
       ctx.eventi.push({ tipo: 'passaggioVia', giocatore: g.id, gloria: bonus.gloria, monete: bonus.monete });
       cambiaGloria(ctx, g, bonus.gloria);
       cambiaMonete(ctx, g, bonus.monete);
-      if (g.aggiusti < g.astuzia) {
-        g.aggiusti = g.astuzia;
+      for (const r of reliquieCon(ctx.stato, g, 'moneteVia')) {
+        ctx.eventi.push({ tipo: 'reliquiaAttivata', giocatore: g.id, reliquia: r.id });
+        cambiaMonete(ctx, g, r.effetto.valore);
+      }
+      const massimo = maxAggiusti(ctx.stato, g);
+      if (g.aggiusti < massimo) {
+        g.aggiusti = massimo;
         ctx.eventi.push({ tipo: 'aggiustiRicaricati', giocatore: g.id, aggiusti: g.aggiusti });
       }
     }
@@ -170,10 +225,16 @@ function teletrasporta(ctx: Contesto, g: Giocatore, verso: string): void {
 function apriNegozio(ctx: Contesto, g: Giocatore, passiRimanenti: number): boolean {
   const casella = casellaObbligatoria(ctx.stato.mappa, g.posizione);
   if (casella.tipo !== 'negozio') return false;
-  if (g.usabili.length >= ctx.stato.contenuti.regole.maxUsabili) return false;
   const candidati = candidatiNegozio(ctx.stato, g, casella.area);
-  // Se non può permettersi nemmeno l'oggetto più economico, non lo si ferma per niente.
-  if (candidati.length === 0 || g.monete < Math.min(...candidati.map((c) => c.prezzo))) return false;
+  // Se non può comprare niente (posti pieni o Monete che non bastano), non lo si ferma per niente.
+  if (
+    g.usabili.length >= ctx.stato.contenuti.regole.maxUsabili ||
+    candidati.length === 0 ||
+    g.monete < Math.min(...candidati.map((c) => c.prezzo))
+  ) {
+    passaSenzaComprare(ctx, g);
+    return false;
+  }
 
   const offerte = pescaPesata(ctx.rng, candidati, ctx.stato.contenuti.regole.negozio.offerte).map((c) => c.id);
   ctx.stato.fase = { tipo: 'negozio', offerte, comprati: [], passiRimanenti };
@@ -186,11 +247,20 @@ function candidatiNegozio(stato: StatoPartita, g: Giocatore, area: Area): { id: 
   const pesi = stato.contenuti.assortimento[area] ?? {};
   const primo = ePrimo(stato, g);
   return stato.contenuti.usabili.flatMap((u) => {
-    if (u.prezzo === null) return [];
+    const costo = prezzoPer(stato, g, u.id);
+    if (costo === null) return [];
     if (u.tipo === 'fulmine' && primo) return [];
     const peso = Object.hasOwn(pesi, u.id) ? pesi[u.id]! : 1;
-    return peso > 0 ? [{ id: u.id, prezzo: u.prezzo, peso }] : [];
+    return peso > 0 ? [{ id: u.id, prezzo: costo, peso }] : [];
   });
+}
+
+/** Reliquie che danno Monete passando da un Negozio senza comprare. */
+function passaSenzaComprare(ctx: Contesto, g: Giocatore): void {
+  for (const r of reliquieCon(ctx.stato, g, 'moneteNegozio')) {
+    ctx.eventi.push({ tipo: 'reliquiaAttivata', giocatore: g.id, reliquia: r.id });
+    cambiaMonete(ctx, g, r.effetto.monete);
+  }
 }
 
 /** Pesca `quanti` elementi diversi, ognuno con probabilità proporzionale al suo peso. */
@@ -221,6 +291,7 @@ export function compra(ctx: Contesto, g: Giocatore, id: string, costo: number): 
 export function esciNegozio(ctx: Contesto, g: Giocatore): void {
   const fase = ctx.stato.fase;
   if (fase.tipo !== 'negozio') throw new Error('fase sbagliata');
+  if (fase.comprati.length === 0) passaSenzaComprare(ctx, g);
   ctx.stato.fase = { tipo: 'attesaTiro' };
   muovi(ctx, g, fase.passiRimanenti, 'tiro', null);
 }
@@ -317,16 +388,25 @@ function attivaCasella(ctx: Contesto, g: Giocatore): void {
         return;
       }
       const dado = ctx.rng.dado(12);
-      const totale = Math.min(12, dado + g.fortuna);
-      ctx.eventi.push({ tipo: 'tiroTabella', giocatore: g.id, tabella: casella.tipo, dado, bonus: g.fortuna, totale });
+      const bonus = g.fortuna + bonusReliquie(ctx.stato, g, casella.tipo);
+      const totale = Math.min(12, dado + bonus);
+      ctx.eventi.push({ tipo: 'tiroTabella', giocatore: g.id, tabella: casella.tipo, dado, bonus, totale });
       const riga = ctx.stato.contenuti.tabelle[casella.tipo].find((r) => totale >= r.da && totale <= r.a);
       applicaEffetti(ctx, g, riga ? riga.effetti : [{ tipo: 'nulla' }]);
       return;
     }
     case 'evento': {
-      const evento = pescaEvento(ctx, casella.area);
+      const ids = ctx.stato.contenuti.eventi.filter((e) => e.area === casella.area).map((e) => e.id);
+      const evento = pescaDaMazzo(ctx, ctx.stato.mazziEventi, casella.area, ids);
       ctx.stato.fase = { tipo: 'sceltaEvento', evento };
       ctx.eventi.push({ tipo: 'eventoPescato', giocatore: g.id, evento });
+      return;
+    }
+    case 'creatura': {
+      const ids = ctx.stato.contenuti.creature.filter((c) => c.area === casella.area).map((c) => c.id);
+      const creatura = pescaDaMazzo(ctx, ctx.stato.mazziCreature, casella.area, ids);
+      ctx.stato.fase = { tipo: 'sceltaCreatura', creatura };
+      ctx.eventi.push({ tipo: 'creaturaIncontrata', giocatore: g.id, creatura });
       return;
     }
     case 'leva': {
@@ -350,7 +430,7 @@ function attivaCasella(ctx: Contesto, g: Giocatore): void {
       return;
     }
     default:
-      // Creature (tappa 5) e Santuario (tappa 6) arriveranno più avanti.
+      // Il Santuario arriverà con i draghi (tappa 6).
       fineTurno(ctx, g);
   }
 }
@@ -365,19 +445,90 @@ export function usaPortale(ctx: Contesto, g: Giocatore, usa: boolean): void {
   fineTurno(ctx, g);
 }
 
-/** Pesca un evento dal mazzo dell'area; quando il mazzo finisce si rimescola. */
-function pescaEvento(ctx: Contesto, area: Area): string {
-  let mazzo = ctx.stato.mazziEventi[area];
-  if (!mazzo || mazzo.length === 0) {
-    mazzo = mescola(
-      ctx.rng,
-      ctx.stato.contenuti.eventi.filter((e) => e.area === area).map((e) => e.id),
-    );
+/** Pesca dal mazzo dell'area (eventi o creature); quando il mazzo finisce si rimescola con `tutti`. */
+function pescaDaMazzo(ctx: Contesto, mazzi: Partial<Record<Area, string[]>>, area: Area, tutti: string[]): string {
+  let mazzo = mazzi[area];
+  if (!mazzo || mazzo.length === 0) mazzo = mescola(ctx.rng, tutti);
+  const pescato = mazzo.pop();
+  if (pescato === undefined) throw new Error('mazzo vuoto');
+  mazzi[area] = mazzo;
+  return pescato;
+}
+
+// ======================= CREATURE E RELIQUIE =======================
+
+export function affrontaCreatura(ctx: Contesto, g: Giocatore, scelta: 'combatti' | 'fuggi'): void {
+  const fase = ctx.stato.fase;
+  if (fase.tipo !== 'sceltaCreatura') throw new Error('fase sbagliata');
+  const creatura = ctx.stato.contenuti.creature.find((c) => c.id === fase.creatura);
+  if (!creatura) throw new Error('stato di partita incoerente');
+
+  if (scelta === 'fuggi') {
+    const monete = costoFuga(ctx.stato, g);
+    ctx.eventi.push({ tipo: 'fuga', giocatore: g.id, creatura: creatura.id, monete });
+    cambiaMonete(ctx, g, -monete);
+    fineTurno(ctx, g);
+    return;
   }
-  const evento = mazzo.pop();
-  if (evento === undefined) throw new Error('nessun evento per l\'area');
-  ctx.stato.mazziEventi[area] = mazzo;
-  return evento;
+
+  const dado = ctx.rng.dado(12);
+  const bonus = bonusCreatura(ctx.stato, g);
+  const totale = dado + bonus;
+  const riuscito = totale >= creatura.soglia;
+  ctx.eventi.push({ tipo: 'tiroCreatura', giocatore: g.id, creatura: creatura.id, dado, bonus, totale, soglia: creatura.soglia, riuscito });
+  if (!riuscito) {
+    applicaEffetti(ctx, g, creatura.sconfitta);
+    return;
+  }
+  g.creatureBattute++;
+  ctx.eventi.push({ tipo: 'creaturaBattuta', giocatore: g.id, creatura: creatura.id });
+  const premio: Effetto[] = [];
+  const gloriaExtra = reliquieCon(ctx.stato, g, 'gloriaCreatura');
+  const moneteExtra = reliquieCon(ctx.stato, g, 'moneteCreatura');
+  for (const r of [...gloriaExtra, ...moneteExtra]) ctx.eventi.push({ tipo: 'reliquiaAttivata', giocatore: g.id, reliquia: r.id });
+  const gloria = creatura.gloria + gloriaExtra.reduce((a, r) => a + r.effetto.valore, 0);
+  const monete = creatura.monete + moneteExtra.reduce((a, r) => a + r.effetto.valore, 0);
+  if (gloria > 0) premio.push({ tipo: 'gloria', valore: gloria });
+  if (monete > 0) premio.push({ tipo: 'monete', valore: monete });
+  // La reliquia si tira solo se la creatura può darla (così il caso non cambia per le altre).
+  if (creatura.reliquia > 0 && ctx.rng.intero(1, 100) <= creatura.reliquia) premio.push({ tipo: 'reliquia', rara: creatura.reliquiaRara });
+  applicaEffetti(ctx, g, premio.length > 0 ? premio : [{ tipo: 'nulla' }]);
+}
+
+/** Reliquie che si possono ancora trovare: nessuno le ha; le rare solo se `rara`. */
+function reliquieDisponibili(stato: StatoPartita, rara: boolean): string[] {
+  const prese = new Set(stato.giocatori.flatMap((x) => x.reliquie));
+  return stato.contenuti.reliquie.filter((r) => !prese.has(r.id) && (rara || !r.rara)).map((r) => r.id);
+}
+
+/** Pesca le reliquie da offrire e chiede la scelta. False se non ce ne sono più. */
+function offriReliquia(ctx: Contesto, g: Giocatore, rara: boolean): boolean {
+  const disponibili = mescola(ctx.rng, reliquieDisponibili(ctx.stato, rara));
+  const opzioni = disponibili.slice(0, ctx.stato.contenuti.regole.reliquie.offerte);
+  if (opzioni.length === 0) return false;
+  ctx.stato.fase = { tipo: 'sceltaReliquia', opzioni };
+  ctx.eventi.push({ tipo: 'reliquiaOfferta', giocatore: g.id, opzioni });
+  return true;
+}
+
+/** Scelta già controllata: prende la reliquia (scartandone una se serve) oppure nessuna. */
+export function scegliReliquia(ctx: Contesto, g: Giocatore, reliquia: string | null, scarta: string | undefined): void {
+  if (reliquia === null) {
+    ctx.eventi.push({ tipo: 'reliquiaRifiutata', giocatore: g.id });
+  } else {
+    if (scarta !== undefined) {
+      g.reliquie = g.reliquie.filter((r) => r !== scarta);
+      ctx.eventi.push({ tipo: 'reliquiaScartata', giocatore: g.id, reliquia: scarta });
+    }
+    g.reliquie.push(reliquia);
+    ctx.eventi.push({ tipo: 'reliquiaOttenuta', giocatore: g.id, reliquia });
+  }
+  // Gli aggiusti seguono il nuovo massimo: la Bussola dà subito il suo aggiusto, scartarla lo toglie.
+  const massimo = maxAggiusti(ctx.stato, g);
+  const extraNuovo = reliquia !== null ? reliquieCon(ctx.stato, g, 'aggiustiExtra').find((r) => r.id === reliquia) : undefined;
+  if (extraNuovo) g.aggiusti += extraNuovo.effetto.valore;
+  g.aggiusti = Math.min(g.aggiusti, massimo);
+  fineTurno(ctx, g);
 }
 
 export function risolviEvento(ctx: Contesto, g: Giocatore, idEvento: string, scelta: 'sicura' | 'rischiosa'): void {
@@ -390,7 +541,7 @@ export function risolviEvento(ctx: Contesto, g: Giocatore, idEvento: string, sce
   }
   const r = evento.rischiosa;
   const dado = ctx.rng.dado(12);
-  const bonus = r.statistica ? g[r.statistica] : 0;
+  const bonus = (r.statistica ? g[r.statistica] : 0) + bonusReliquie(ctx.stato, g, 'evento');
   const totale = dado + bonus;
   const riuscito = totale >= r.soglia;
   ctx.eventi.push({ tipo: 'tiroEvento', giocatore: g.id, dado, bonus, totale, soglia: r.soglia, riuscito });
@@ -400,6 +551,7 @@ export function risolviEvento(ctx: Contesto, g: Giocatore, idEvento: string, sce
 /** Applica gli effetti in ordine; l'eventuale movimento per ultimo. Poi il turno finisce. */
 function applicaEffetti(ctx: Contesto, g: Giocatore, effetti: Effetto[]): void {
   let movimento: Extract<Effetto, { tipo: 'avanza' | 'indietreggia' }> | null = null;
+  let reliquia: Extract<Effetto, { tipo: 'reliquia' }> | null = null;
   for (const e of effetti) {
     switch (e.tipo) {
       case 'monete':
@@ -421,6 +573,9 @@ function applicaEffetti(ctx: Contesto, g: Giocatore, effetti: Effetto[]): void {
       case 'nulla':
         ctx.eventi.push({ tipo: 'nessunEffetto', giocatore: g.id });
         break;
+      case 'reliquia':
+        reliquia = e;
+        break;
       case 'avanza':
       case 'indietreggia':
         movimento = e;
@@ -436,6 +591,8 @@ function applicaEffetti(ctx: Contesto, g: Giocatore, effetti: Effetto[]): void {
     fermati(ctx, g, 'effetto');
     return;
   }
+  // Reliquia e movimento non stanno mai insieme (lo controllano gli schemi).
+  if (reliquia && offriReliquia(ctx, g, reliquia.rara)) return;
   fineTurno(ctx, g);
 }
 
@@ -456,7 +613,7 @@ function cambiaStatistica(ctx: Contesto, g: Giocatore, statistica: Statistica, v
   const prima = g[statistica];
   g[statistica] = Math.min(ctx.stato.contenuti.regole.statisticaMassima, Math.max(0, prima + valore));
   const variazione = g[statistica] - prima;
-  if (statistica === 'astuzia') g.aggiusti = Math.max(0, Math.min(g.astuzia, g.aggiusti + variazione));
+  if (statistica === 'astuzia') g.aggiusti = Math.max(0, Math.min(maxAggiusti(ctx.stato, g), g.aggiusti + variazione));
   ctx.eventi.push({ tipo: 'statistica', giocatore: g.id, statistica, variazione, totale: g[statistica] });
 }
 

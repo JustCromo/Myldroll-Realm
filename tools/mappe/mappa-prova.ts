@@ -18,9 +18,9 @@ const N = 30;
 const AREE = ['bosco', 'paludi', 'gole', 'cascate', 'rovine'];
 const tipi: Record<number, string> = {
   0: 'via', 1: 'fortuna', 2: 'normale', 3: 'evento', 4: 'sfortuna', 5: 'negozio',
-  6: 'normale', 7: 'evento', 8: 'bivio', 9: 'sfortuna', 10: 'evento', 11: 'portale',
+  6: 'creatura', 7: 'evento', 8: 'bivio', 9: 'sfortuna', 10: 'evento', 11: 'portale',
   12: 'creatura', 13: 'normale', 14: 'leva', 15: 'fortuna', 16: 'evento', 17: 'sfortuna',
-  18: 'normale', 19: 'portale', 20: 'santuario', 21: 'evento', 22: 'fortuna', 23: 'sfortuna',
+  18: 'creatura', 19: 'portale', 20: 'santuario', 21: 'evento', 22: 'fortuna', 23: 'sfortuna',
   24: 'normale', 25: 'evento', 26: 'creatura', 27: 'sfortuna', 28: 'fortuna', 29: 'evento',
 };
 const id = (i: number) => (i % N === 0 ? 'via' : `c${i % N}`);
@@ -57,7 +57,7 @@ function ramo(prefisso: string, da: number, a: number, tipiRamo: string[], area:
     });
   });
 }
-ramo('r', 8, 13, ['normale', 'fortuna', 'normale'], 'paludi', 'c13');
+ramo('r', 8, 13, ['normale', 'fortuna', 'creatura'], 'paludi', 'c13');
 ramo('k', 18, 22, ['fortuna'], 'cascate', 'c22');
 
 const mappa = {

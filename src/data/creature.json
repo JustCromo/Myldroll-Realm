@@ -1,0 +1,406 @@
+[
+  {
+    "id": "cinghialino",
+    "area": "bosco",
+    "soglia": 5,
+    "gloria": 2,
+    "monete": 1,
+    "reliquia": 15,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "monete",
+        "valore": -3
+      }
+    ]
+  },
+  {
+    "id": "vespeGiganti",
+    "area": "bosco",
+    "soglia": 6,
+    "gloria": 2,
+    "monete": 2,
+    "reliquia": 20,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "indietreggia",
+        "passi": 3
+      }
+    ]
+  },
+  {
+    "id": "lupoGrigio",
+    "area": "bosco",
+    "soglia": 7,
+    "gloria": 3,
+    "monete": 2,
+    "reliquia": 25,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "monete",
+        "valore": -3
+      }
+    ]
+  },
+  {
+    "id": "folletto",
+    "area": "bosco",
+    "soglia": 6,
+    "gloria": 2,
+    "monete": 3,
+    "reliquia": 20,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "monete",
+        "valore": -2
+      },
+      {
+        "tipo": "indietreggia",
+        "passi": 2
+      }
+    ]
+  },
+  {
+    "id": "cervoAntico",
+    "area": "bosco",
+    "soglia": 9,
+    "gloria": 4,
+    "monete": 3,
+    "reliquia": 100,
+    "reliquiaRara": true,
+    "rara": true,
+    "sconfitta": [
+      {
+        "tipo": "indietreggia",
+        "passi": 3
+      }
+    ]
+  },
+  {
+    "id": "ranocchione",
+    "area": "paludi",
+    "soglia": 6,
+    "gloria": 2,
+    "monete": 1,
+    "reliquia": 15,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "indietreggia",
+        "passi": 3
+      }
+    ]
+  },
+  {
+    "id": "sanguisughe",
+    "area": "paludi",
+    "soglia": 7,
+    "gloria": 3,
+    "monete": 2,
+    "reliquia": 20,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "monete",
+        "valore": -3
+      }
+    ]
+  },
+  {
+    "id": "fuocoFatuo",
+    "area": "paludi",
+    "soglia": 8,
+    "gloria": 3,
+    "monete": 2,
+    "reliquia": 25,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "indietreggia",
+        "passi": 3
+      }
+    ]
+  },
+  {
+    "id": "coccodrillo",
+    "area": "paludi",
+    "soglia": 8,
+    "gloria": 3,
+    "monete": 3,
+    "reliquia": 25,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "monete",
+        "valore": -4
+      }
+    ]
+  },
+  {
+    "id": "stregaDellaNebbia",
+    "area": "paludi",
+    "soglia": 10,
+    "gloria": 5,
+    "monete": 3,
+    "reliquia": 100,
+    "reliquiaRara": true,
+    "rara": true,
+    "sconfitta": [
+      {
+        "tipo": "saltaTurno"
+      }
+    ]
+  },
+  {
+    "id": "pipistrelli",
+    "area": "gole",
+    "soglia": 8,
+    "gloria": 3,
+    "monete": 2,
+    "reliquia": 20,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "monete",
+        "valore": -3
+      }
+    ]
+  },
+  {
+    "id": "golemDiSasso",
+    "area": "gole",
+    "soglia": 9,
+    "gloria": 3,
+    "monete": 3,
+    "reliquia": 30,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "indietreggia",
+        "passi": 3
+      }
+    ]
+  },
+  {
+    "id": "grifone",
+    "area": "gole",
+    "soglia": 10,
+    "gloria": 4,
+    "monete": 3,
+    "reliquia": 30,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "monete",
+        "valore": -4
+      }
+    ]
+  },
+  {
+    "id": "caproneRupestre",
+    "area": "gole",
+    "soglia": 8,
+    "gloria": 3,
+    "monete": 2,
+    "reliquia": 20,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "indietreggia",
+        "passi": 3
+      }
+    ]
+  },
+  {
+    "id": "viverna",
+    "area": "gole",
+    "soglia": 11,
+    "gloria": 5,
+    "monete": 4,
+    "reliquia": 100,
+    "reliquiaRara": true,
+    "rara": true,
+    "sconfitta": [
+      {
+        "tipo": "saltaTurno"
+      }
+    ]
+  },
+  {
+    "id": "granchioDiCristallo",
+    "area": "cascate",
+    "soglia": 8,
+    "gloria": 3,
+    "monete": 2,
+    "reliquia": 20,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "monete",
+        "valore": -3
+      }
+    ]
+  },
+  {
+    "id": "serpeDAcqua",
+    "area": "cascate",
+    "soglia": 9,
+    "gloria": 3,
+    "monete": 3,
+    "reliquia": 25,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "indietreggia",
+        "passi": 3
+      }
+    ]
+  },
+  {
+    "id": "ondina",
+    "area": "cascate",
+    "soglia": 8,
+    "gloria": 3,
+    "monete": 2,
+    "reliquia": 25,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "monete",
+        "valore": -3
+      }
+    ]
+  },
+  {
+    "id": "anguillaAbissale",
+    "area": "cascate",
+    "soglia": 10,
+    "gloria": 4,
+    "monete": 3,
+    "reliquia": 30,
+    "reliquiaRara": false,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "indietreggia",
+        "passi": 3
+      }
+    ]
+  },
+  {
+    "id": "leviatano",
+    "area": "cascate",
+    "soglia": 11,
+    "gloria": 5,
+    "monete": 4,
+    "reliquia": 100,
+    "reliquiaRara": true,
+    "rara": true,
+    "sconfitta": [
+      {
+        "tipo": "saltaTurno"
+      }
+    ]
+  },
+  {
+    "id": "automaRotto",
+    "area": "rovine",
+    "soglia": 9,
+    "gloria": 3,
+    "monete": 2,
+    "reliquia": 30,
+    "reliquiaRara": true,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "monete",
+        "valore": -3
+      }
+    ]
+  },
+  {
+    "id": "guardianoDiPietra",
+    "area": "rovine",
+    "soglia": 10,
+    "gloria": 4,
+    "monete": 3,
+    "reliquia": 35,
+    "reliquiaRara": true,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "indietreggia",
+        "passi": 3
+      }
+    ]
+  },
+  {
+    "id": "spettro",
+    "area": "rovine",
+    "soglia": 10,
+    "gloria": 4,
+    "monete": 3,
+    "reliquia": 35,
+    "reliquiaRara": true,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "monete",
+        "valore": -4
+      }
+    ]
+  },
+  {
+    "id": "sciameDiRuggine",
+    "area": "rovine",
+    "soglia": 11,
+    "gloria": 4,
+    "monete": 3,
+    "reliquia": 35,
+    "reliquiaRara": true,
+    "rara": false,
+    "sconfitta": [
+      {
+        "tipo": "indietreggia",
+        "passi": 3
+      }
+    ]
+  },
+  {
+    "id": "colossoAddormentato",
+    "area": "rovine",
+    "soglia": 12,
+    "gloria": 5,
+    "monete": 5,
+    "reliquia": 100,
+    "reliquiaRara": true,
+    "rara": true,
+    "sconfitta": [
+      {
+        "tipo": "saltaTurno"
+      },
+      {
+        "tipo": "monete",
+        "valore": -3
+      }
+    ]
+  }
+]

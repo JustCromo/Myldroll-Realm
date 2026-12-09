@@ -254,8 +254,8 @@
       "statistica": "fortuna",
       "successo": [
         {
-          "tipo": "usabile",
-          "rarita": "raro"
+          "tipo": "reliquia",
+          "rara": true
         }
       ],
       "fallimento": [

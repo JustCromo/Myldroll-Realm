@@ -1,0 +1,189 @@
+[
+  {
+    "id": "ferroDiCavallo",
+    "rara": false,
+    "effetto": {
+      "tipo": "moneteSuTiro",
+      "faccia": 12,
+      "monete": 2
+    }
+  },
+  {
+    "id": "quadrifoglio",
+    "rara": false,
+    "effetto": {
+      "tipo": "moneteSuTiro",
+      "faccia": 7,
+      "monete": 1
+    }
+  },
+  {
+    "id": "bussolaIncrinata",
+    "rara": false,
+    "effetto": {
+      "tipo": "aggiustiExtra",
+      "valore": 1
+    }
+  },
+  {
+    "id": "borsaBucata",
+    "rara": false,
+    "effetto": {
+      "tipo": "moneteNegozio",
+      "monete": 1
+    }
+  },
+  {
+    "id": "cornoDaCaccia",
+    "rara": false,
+    "effetto": {
+      "tipo": "gloriaCreatura",
+      "valore": 1
+    }
+  },
+  {
+    "id": "zannaDiLupo",
+    "rara": false,
+    "effetto": {
+      "tipo": "bonusTiro",
+      "contesto": "creatura",
+      "valore": 1
+    }
+  },
+  {
+    "id": "scarpeLeggere",
+    "rara": false,
+    "effetto": {
+      "tipo": "scontoFuga",
+      "valore": 2
+    }
+  },
+  {
+    "id": "trifoglioSecco",
+    "rara": false,
+    "effetto": {
+      "tipo": "bonusTiro",
+      "contesto": "fortuna",
+      "valore": 1
+    }
+  },
+  {
+    "id": "amuletoDiSale",
+    "rara": false,
+    "effetto": {
+      "tipo": "bonusTiro",
+      "contesto": "sfortuna",
+      "valore": 2
+    }
+  },
+  {
+    "id": "lanternaDiLucciole",
+    "rara": false,
+    "effetto": {
+      "tipo": "bonusTiro",
+      "contesto": "evento",
+      "valore": 1
+    }
+  },
+  {
+    "id": "salvadanaio",
+    "rara": false,
+    "effetto": {
+      "tipo": "moneteVia",
+      "valore": 2
+    }
+  },
+  {
+    "id": "tesseraDelMercante",
+    "rara": false,
+    "effetto": {
+      "tipo": "scontoNegozio",
+      "valore": 1
+    }
+  },
+  {
+    "id": "sacchettoDiPelle",
+    "rara": false,
+    "effetto": {
+      "tipo": "moneteCreatura",
+      "valore": 2
+    }
+  },
+  {
+    "id": "monetaDimenticata",
+    "rara": false,
+    "effetto": {
+      "tipo": "moneteSuTiro",
+      "faccia": 1,
+      "monete": 3
+    }
+  },
+  {
+    "id": "mappaStrappata",
+    "rara": false,
+    "effetto": {
+      "tipo": "bonusTiro",
+      "contesto": "evento",
+      "valore": 1
+    }
+  },
+  {
+    "id": "coronaDiMuschio",
+    "rara": true,
+    "effetto": {
+      "tipo": "gloriaCreatura",
+      "valore": 2
+    }
+  },
+  {
+    "id": "spadaRunica",
+    "rara": true,
+    "effetto": {
+      "tipo": "bonusTiro",
+      "contesto": "creatura",
+      "valore": 2
+    }
+  },
+  {
+    "id": "sigilloDelMercante",
+    "rara": true,
+    "effetto": {
+      "tipo": "scontoNegozio",
+      "valore": 2
+    }
+  },
+  {
+    "id": "coppaDiCristallo",
+    "rara": true,
+    "effetto": {
+      "tipo": "bonusTiro",
+      "contesto": "fortuna",
+      "valore": 2
+    }
+  },
+  {
+    "id": "astrolabio",
+    "rara": true,
+    "effetto": {
+      "tipo": "aggiustiExtra",
+      "valore": 2
+    }
+  },
+  {
+    "id": "occhioDiPietra",
+    "rara": true,
+    "effetto": {
+      "tipo": "bonusTiro",
+      "contesto": "evento",
+      "valore": 2
+    }
+  },
+  {
+    "id": "forzierePiccolo",
+    "rara": true,
+    "effetto": {
+      "tipo": "moneteVia",
+      "valore": 4
+    }
+  }
+]

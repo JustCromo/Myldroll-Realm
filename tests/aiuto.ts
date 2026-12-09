@@ -23,6 +23,8 @@ export function fileContenuti() {
     eventi: leggiJson('eventi.json') as Record<string, unknown>[],
     usabili: leggiJson('usabili.json') as Record<string, unknown>[],
     assortimento: leggiJson('negozi.json') as Record<string, unknown>,
+    creature: leggiJson('creature.json') as Record<string, unknown>[],
+    reliquie: leggiJson('reliquie.json') as Record<string, unknown>[],
   };
 }
 

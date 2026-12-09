@@ -31,7 +31,17 @@ describe('leggiImpostazioni', () => {
       ],
       turniTotali: 30,
       seme: 1234,
+      velocita: 'normale',
     });
+  });
+
+  it('velocità: accetta le tre proposte, rifiuta il resto', () => {
+    for (const v of ['lenta', 'normale', 'veloce']) {
+      expect(leggiImpostazioni(valori({ velocita: v }), predefinito, semeFisso, AVATAR)).toMatchObject({ ok: true, velocita: v });
+    }
+    for (const v of ['', 'turbo', '__proto__', 'Normale']) {
+      expect(leggiImpostazioni(valori({ velocita: v }), predefinito, semeFisso, AVATAR)).toEqual({ ok: false, errore: 'velocitaNonValida' });
+    }
   });
 
   it('usa il seme scritto e accetta il massimo a 32 bit', () => {

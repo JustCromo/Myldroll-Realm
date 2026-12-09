@@ -1,7 +1,7 @@
 import { MAX_GIOCATORI, TURNI_PREDEFINITI } from '../engine/partita.ts';
 import type { TipoGiocatore } from '../engine/tipi.ts';
 import { formatta, testi } from '../i18n/testi.ts';
-import { leggiImpostazioni, MAX_NOME, MAX_TURNI, type EsitoImpostazioni } from './impostazioni.ts';
+import { leggiImpostazioni, MAX_NOME, MAX_TURNI, VELOCITA, type EsitoImpostazioni } from './impostazioni.ts';
 import { AVATAR, urlAvatar } from './risorse.ts';
 
 type ImpostazioniValide = Extract<EsitoImpostazioni, { ok: true }>;
@@ -108,6 +108,12 @@ export function creaModulo(alInizio: (impostazioni: ImpostazioniValide) => void)
   etichettaTurni.append(turni);
   const etichettaSeme = crea('label', { textContent: t.seme });
   etichettaSeme.append(seme);
+  const velocita = crea('select', { name: 'velocita' });
+  for (const v of VELOCITA) {
+    velocita.append(crea('option', { value: v, textContent: t.velocitaOpzioni[v], selected: v === 'normale' }));
+  }
+  const etichettaVelocita = crea('label', { textContent: t.velocita });
+  etichettaVelocita.append(velocita);
   const errore = crea('p', { className: 'errore' });
   errore.setAttribute('role', 'alert');
 
@@ -115,6 +121,7 @@ export function creaModulo(alInizio: (impostazioni: ImpostazioniValide) => void)
     etichettaTurni,
     etichettaSeme,
     crea('small', { textContent: t.semeAiuto }),
+    etichettaVelocita,
     errore,
     crea('button', { type: 'submit', textContent: t.inizia }),
   );
@@ -126,6 +133,7 @@ export function creaModulo(alInizio: (impostazioni: ImpostazioniValide) => void)
         posti: posti.map((p) => ({ tipo: p.tipo.value, nome: p.nome.value, avatar: p.avatar.value })),
         turni: turni.value,
         seme: seme.value,
+        velocita: velocita.value,
       },
       nomePredefinito,
       semeCasuale,

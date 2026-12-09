@@ -32,6 +32,8 @@ try {
   await pagina.selectOption('select[name="tipo-2"]', 'bot');
   await pagina.fill('input[name="turni"]', String(turni));
   await pagina.fill('input[name="seme"]', seme);
+  // Animazioni veloci per la prova lunga (la velocità normale si guarda a parte).
+  await pagina.selectOption('select[name="velocita"]', process.env.VELOCITA ?? 'veloce');
   await pagina.screenshot({ path: join(cartella, '1-modulo.png') });
 
   // Prova anche un errore del modulo: turni non validi.
@@ -53,6 +55,8 @@ try {
   let aggiustiUmano = 0;
   let acquistiUmano = 0;
   let oggettiUmano = 0;
+  let creatureUmano = 0;
+  let reliquieUmano = 0;
   /** Centro del bottone i-esimo di una fila di n nel pannello (come in scenaPartita). */
   const xFila = (i: number, n: number, larghezza: number) => 1090 + (i - (n - 1) / 2) * (larghezza + 6);
   const foto = new Set<string>();
@@ -68,7 +72,7 @@ try {
     if (JSON.stringify(dopo) === JSON.stringify(prima)) throw new Error(`il clic su "${nome}" non ha avuto effetto`);
   };
   const inizio = Date.now();
-  while (Date.now() - inizio < 300_000) {
+  while (Date.now() - inizio < 540_000) {
     const scena = await pagina.evaluate(() => (window as any).__myldroll.scenaAttiva());
     if (scena === 'Fine') break;
     // Si gioca solo quando le animazioni sono finite e tocca a un umano, come farebbe una persona.
@@ -98,6 +102,18 @@ try {
         await pagina.keyboard.press('Enter');
         await pagina.waitForTimeout(100);
       }
+    } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'sceltaCreatura') {
+      await pagina.waitForTimeout(300);
+      if (!foto.has('creatura')) await scatta('creatura');
+      // Bottone "Combatti" nella finestra della creatura.
+      await cliccaEControlla(320, 500, stato, 'Combatti');
+      creatureUmano++;
+    } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'sceltaReliquia') {
+      await pagina.waitForTimeout(300);
+      if (!foto.has('reliquia')) await scatta('reliquia');
+      // "Prendi" sulla prima carta.
+      await cliccaEControlla(450 - 190, 452, stato, 'Prendi reliquia');
+      reliquieUmano++;
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'negozio') {
       await pagina.waitForTimeout(300);
       if (!foto.has('negozio')) await scatta('negozio');
@@ -112,8 +128,17 @@ try {
         await cliccaEControlla(450, 520, stato, 'Riparti');
       }
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'attesaTiro') {
+      if (tiriUmano === 0) {
+        // Scheda del giocatore: clic sulla sua riga, foto, clic per chiudere.
+        await pagina.mouse.click(1090, 90);
+        await pagina.waitForTimeout(200);
+        await pagina.screenshot({ path: join(cartella, '2c-scheda.png') });
+        await pagina.mouse.click(640, 360);
+        await pagina.waitForTimeout(150);
+      }
       await pagina.keyboard.press('Space');
       await pagina.waitForTimeout(100);
+      if (tiriUmano === 0) await pagina.screenshot({ path: join(cartella, '2a-dado-che-gira.png') });
       const dopo = await pagina.evaluate(() => (window as any).__myldroll.stato());
       if (JSON.stringify(dopo) === JSON.stringify(stato)) throw new Error('il tasto Spazio non ha tirato il dado');
       tiriUmano++;
@@ -155,7 +180,7 @@ try {
   if (errori.length > 0) throw new Error(`errori nella pagina:\n${errori.join('\n')}`);
   console.log(
     `OK: partita giocata nel browser (${tiriUmano} tiri dell'umano, bivi ${biviUmano}, eventi ${eventiUmano}, ` +
-      `portali ${portaliUmano}, aggiusti ${aggiustiUmano}, acquisti ${acquistiUmano}, oggetti usati ${oggettiUmano} col clic). Gloria finale: ${finale.giocatori.map((g: any) => g.gloria).join(', ')}.`,
+      `portali ${portaliUmano}, aggiusti ${aggiustiUmano}, acquisti ${acquistiUmano}, oggetti usati ${oggettiUmano}, creature ${creatureUmano}, reliquie ${reliquieUmano} col clic). Gloria finale: ${finale.giocatori.map((g: any) => g.gloria).join(', ')}.`,
   );
   console.log(`Screenshot in ${cartella}`);
 } finally {

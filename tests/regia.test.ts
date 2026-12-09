@@ -42,7 +42,9 @@ describe('Regia', () => {
           r.azioneEvento('rischiosa') ??
           r.azionePortale(false) ??
           r.azioneMuovi(0) ??
-          r.azioneEsciNegozio());
+          r.azioneEsciNegozio() ??
+          r.azioneCreatura('combatti') ??
+          r.azioneReliquia(null));
       expect(azione).not.toBeNull();
       expect(r.esegui(azione).ok).toBe(true);
       if (++passi > 1000) throw new Error('non finisce');
@@ -62,7 +64,9 @@ describe('Regia', () => {
           r.azioneEvento('sicura') ??
           r.azionePortale(false) ??
           r.azioneMuovi(0) ??
-          r.azioneEsciNegozio(),
+          r.azioneEsciNegozio() ??
+          r.azioneCreatura('combatti') ??
+          r.azioneReliquia(null),
       );
     }
     expect(r.toccaAlBot).toBe(true);

@@ -1,4 +1,4 @@
-import { arrivoConAggiusto, definizioneUsabile, ePrimo } from '../engine/flusso.ts';
+import { arrivoConAggiusto, bonusCreatura, costoFuga, definizioneUsabile, ePrimo, prezzoPer } from '../engine/flusso.ts';
 import { trovaCasella } from '../engine/mappa.ts';
 import type { Azione, Giocatore, StatoPartita, TipoCasella } from '../engine/tipi.ts';
 
@@ -25,7 +25,7 @@ export function azioneBotSemplice(stato: StatoPartita): Azione | null {
     case 'negozio': {
       const scelta = fase.offerte
         .filter((id) => !fase.comprati.includes(id))
-        .map((id) => ({ id, prezzo: definizioneUsabile(stato, id)?.prezzo ?? Infinity }))
+        .map((id) => ({ id, prezzo: prezzoPer(stato, g, id) ?? Infinity }))
         .filter((o) => o.prezzo <= g.monete && !(o.id === 'fulmine' && ePrimo(stato, g)))
         .sort((a, b) => b.prezzo - a.prezzo)[0];
       if (scelta && g.usabili.length < stato.contenuti.regole.maxUsabili) {
@@ -45,6 +45,20 @@ export function azioneBotSemplice(stato: StatoPartita): Azione | null {
     }
     case 'sceltaPortale':
       return { tipo: 'scegliPortale', giocatore: g.id, usa: g.monete >= fase.prezzo };
+    case 'sceltaCreatura': {
+      // Fugge solo se ha poche speranze e la sconfitta fa saltare un turno.
+      const c = stato.contenuti.creature.find((x) => x.id === fase.creatura);
+      const p = c ? probabilitaRiuscita(c.soglia, bonusCreatura(stato, g)) : 1;
+      const grave = c?.sconfitta.some((e) => e.tipo === 'saltaTurno') ?? false;
+      const fugge = grave && p < 0.3 && g.monete >= costoFuga(stato, g);
+      return { tipo: 'affrontaCreatura', giocatore: g.id, scelta: fugge ? 'fuggi' : 'combatti' };
+    }
+    case 'sceltaReliquia':
+      // Prende la prima offerta; con le reliquie al massimo non cambia nulla.
+      if (g.reliquie.length >= stato.contenuti.regole.reliquie.massimo) {
+        return { tipo: 'scegliReliquia', giocatore: g.id, reliquia: null };
+      }
+      return { tipo: 'scegliReliquia', giocatore: g.id, reliquia: fase.opzioni[0] ?? null };
   }
 }
 

@@ -66,6 +66,8 @@ export type Effetto =
   | { tipo: 'saltaTurno' }
   | { tipo: 'usabile'; rarita: Rarita }
   | { tipo: 'statistica'; statistica: Statistica; valore: number }
+  /** Si sceglie una reliquia fra alcune pescate (`rara`: possono uscire anche quelle rare). */
+  | { tipo: 'reliquia'; rara: boolean }
   | { tipo: 'nulla' };
 
 export interface RigaTabella {
@@ -110,6 +112,49 @@ export interface UsabileEffetto extends BaseUsabile {
 
 export type DefinizioneUsabile = UsabileDado | UsabileEffetto;
 
+/** Creatura: si batte con d12 + Forza ≥ soglia. */
+export interface DefinizioneCreatura {
+  id: string;
+  area: Area;
+  soglia: number;
+  /** Ricompensa se si vince. */
+  gloria: number;
+  monete: number;
+  /** Probabilità (0-100) di trovare anche una reliquia. */
+  reliquia: number;
+  /** Se la reliquia trovata può essere anche rara. */
+  reliquiaRara: boolean;
+  rara: boolean;
+  /** Penalità se si perde. */
+  sconfitta: Effetto[];
+}
+
+export const CONTESTI_BONUS = ['creatura', 'fortuna', 'sfortuna', 'evento'] as const;
+export type ContestoBonus = (typeof CONTESTI_BONUS)[number];
+
+/** Effetto passivo di una reliquia: vale per tutta la partita finché la si tiene. */
+export type EffettoReliquia =
+  /** +valore ai tiri di quel tipo (creature, tabelle Fortuna/Sfortuna, eventi rischiosi). */
+  | { tipo: 'bonusTiro'; contesto: ContestoBonus; valore: number }
+  /** Ogni tiro di movimento che fa esattamente `faccia` dà Monete. */
+  | { tipo: 'moneteSuTiro'; faccia: number; monete: number }
+  | { tipo: 'aggiustiExtra'; valore: number }
+  /** Monete quando si passa da un Negozio senza comprare. */
+  | { tipo: 'moneteNegozio'; monete: number }
+  | { tipo: 'gloriaCreatura'; valore: number }
+  | { tipo: 'moneteCreatura'; valore: number }
+  | { tipo: 'moneteVia'; valore: number }
+  /** Sconto sui prezzi del negozio (minimo 1 Moneta). */
+  | { tipo: 'scontoNegozio'; valore: number }
+  /** Sconto sul prezzo della fuga dalle creature. */
+  | { tipo: 'scontoFuga'; valore: number };
+
+export interface DefinizioneReliquia {
+  id: string;
+  rara: boolean;
+  effetto: EffettoReliquia;
+}
+
 /** Numeri delle regole, tutti nel file dati per il bilanciamento. */
 export interface Regole {
   dadoBase: number;
@@ -121,6 +166,8 @@ export interface Regole {
   negozio: { offerte: number };
   trappola: { monete: number };
   fulmine: { monete: number };
+  creature: { fuga: number };
+  reliquie: { massimo: number; offerte: number };
 }
 
 /** Peso di ogni usabile nei negozi di un'area (mancante = 1, 0 = mai). */
@@ -132,6 +179,8 @@ export interface Contenuti {
   eventi: DefinizioneEvento[];
   usabili: DefinizioneUsabile[];
   assortimento: Assortimento;
+  creature: DefinizioneCreatura[];
+  reliquie: DefinizioneReliquia[];
 }
 
 // ---------- stato ----------
@@ -158,6 +207,10 @@ export interface Giocatore {
   aggiusti: number;
   /** Monete spese al negozio (titolo Mercante). */
   moneteSpese: number;
+  /** Id delle reliquie possedute (massimo regole.reliquie.massimo). */
+  reliquie: string[];
+  /** Creature battute (titolo Cacciatore). */
+  creatureBattute: number;
   turniDaSaltare: number;
   /** Caselle percorse in avanti in tutta la partita (titolo Viaggiatore). */
   casellePercorse: number;
@@ -178,6 +231,10 @@ export type Fase =
   | { tipo: 'sceltaBivio'; passiRimanenti: number; opzioni: string[]; motivo: MotivoMovimento }
   | { tipo: 'sceltaEvento'; evento: string }
   | { tipo: 'sceltaPortale'; destinazione: string; prezzo: number }
+  /** Creatura incontrata: combattere o pagare per fuggire. */
+  | { tipo: 'sceltaCreatura'; creatura: string }
+  /** Scegliere una reliquia fra quelle pescate (o nessuna). */
+  | { tipo: 'sceltaReliquia'; opzioni: string[] }
   | { tipo: 'finita' };
 
 export interface StatoPartita {
@@ -202,6 +259,8 @@ export interface StatoPartita {
   usabileUsato: boolean;
   /** Eventi ancora da pescare per ogni area (si rimescolano quando finiscono). */
   mazziEventi: Partial<Record<Area, string[]>>;
+  /** Creature ancora da pescare per ogni area. */
+  mazziCreature: Partial<Record<Area, string[]>>;
 }
 
 // ---------- azioni ed eventi ----------
@@ -217,7 +276,12 @@ export type Azione =
   | { tipo: 'esciNegozio'; giocatore: string }
   | { tipo: 'scegliBivio'; giocatore: string; verso: string }
   | { tipo: 'scegliEvento'; giocatore: string; scelta: SceltaEvento }
-  | { tipo: 'scegliPortale'; giocatore: string; usa: boolean };
+  | { tipo: 'scegliPortale'; giocatore: string; usa: boolean }
+  | { tipo: 'affrontaCreatura'; giocatore: string; scelta: SceltaCreatura }
+  /** `reliquia` null = non prenderne nessuna. `scarta` serve solo con le reliquie al massimo. */
+  | { tipo: 'scegliReliquia'; giocatore: string; reliquia: string | null; scarta?: string | undefined };
+
+export type SceltaCreatura = 'combatti' | 'fuggi';
 
 export type EventoGioco =
   | { tipo: 'dadoTirato'; giocatore: string; dado: string; facce: number; tiri: number[]; valore: number }
@@ -252,6 +316,16 @@ export type EventoGioco =
   | { tipo: 'teletrasporto'; giocatore: string; da: string; a: string }
   | { tipo: 'turnoSaltato'; giocatore: string }
   | { tipo: 'turnoFinito'; giocatore: string }
+  | { tipo: 'creaturaIncontrata'; giocatore: string; creatura: string }
+  | { tipo: 'tiroCreatura'; giocatore: string; creatura: string; dado: number; bonus: number; totale: number; soglia: number; riuscito: boolean }
+  | { tipo: 'fuga'; giocatore: string; creatura: string; monete: number }
+  | { tipo: 'creaturaBattuta'; giocatore: string; creatura: string }
+  | { tipo: 'reliquiaOfferta'; giocatore: string; opzioni: string[] }
+  | { tipo: 'reliquiaOttenuta'; giocatore: string; reliquia: string }
+  | { tipo: 'reliquiaScartata'; giocatore: string; reliquia: string }
+  | { tipo: 'reliquiaRifiutata'; giocatore: string }
+  /** Una reliquia ha fatto effetto (prima dell'effetto stesso, per il registro). */
+  | { tipo: 'reliquiaAttivata'; giocatore: string; reliquia: string }
   | { tipo: 'nuovoTurno'; turno: number }
   | { tipo: 'partitaFinita' };
 
@@ -269,6 +343,7 @@ export const CODICI_ERRORE = [
   'inventarioPieno',
   'nonInVendita',
   'aggiustoNonValido',
+  'reliquiaNonValida',
 ] as const;
 export type CodiceErrore = (typeof CODICI_ERRORE)[number];
 

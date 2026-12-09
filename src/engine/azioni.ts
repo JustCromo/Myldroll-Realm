@@ -14,6 +14,15 @@ const SchemaAzione = z.discriminatedUnion('tipo', [
     .strict(),
   z.object({ tipo: z.literal('compra'), giocatore: IdGiocatore, usabile: IdUsabile }).strict(),
   z.object({ tipo: z.literal('esciNegozio'), giocatore: IdGiocatore }).strict(),
+  z.object({ tipo: z.literal('affrontaCreatura'), giocatore: IdGiocatore, scelta: z.enum(['combatti', 'fuggi']) }).strict(),
+  z
+    .object({
+      tipo: z.literal('scegliReliquia'),
+      giocatore: IdGiocatore,
+      reliquia: IdUsabile.nullable(),
+      scarta: IdUsabile.optional(),
+    })
+    .strict(),
   z.object({ tipo: z.literal('scegliBivio'), giocatore: IdGiocatore, verso: IdCasella }).strict(),
   z.object({ tipo: z.literal('scegliEvento'), giocatore: IdGiocatore, scelta: z.enum(['sicura', 'rischiosa']) }).strict(),
   z.object({ tipo: z.literal('scegliPortale'), giocatore: IdGiocatore, usa: z.boolean() }).strict(),

@@ -6,9 +6,14 @@ export interface ValoriModulo {
   posti: { tipo: string; nome: string; avatar: string }[];
   turni: string;
   seme: string;
+  /** Velocità delle animazioni (facoltativa: predefinita "normale"). */
+  velocita?: string;
 }
 
-export type ErroreImpostazioni = 'turniNonValidi' | 'semeNonValido' | 'tipoNonValido' | 'avatarNonValido';
+export const VELOCITA = ['lenta', 'normale', 'veloce'] as const;
+export type Velocita = (typeof VELOCITA)[number];
+
+export type ErroreImpostazioni = 'turniNonValidi' | 'semeNonValido' | 'tipoNonValido' | 'avatarNonValido' | 'velocitaNonValida';
 
 export type EsitoImpostazioni =
   | {
@@ -16,6 +21,7 @@ export type EsitoImpostazioni =
       giocatori: { nome: string; tipo: TipoGiocatore; avatar: string }[];
       turniTotali: number;
       seme: number;
+      velocita: Velocita;
     }
   | { ok: false; errore: ErroreImpostazioni };
 
@@ -60,5 +66,8 @@ export function leggiImpostazioni(
     if (seme > MAX_SEME) return { ok: false, errore: 'semeNonValido' };
   }
 
-  return { ok: true, giocatori, turniTotali, seme };
+  const velocita = valori.velocita ?? 'normale';
+  if (!(VELOCITA as readonly string[]).includes(velocita)) return { ok: false, errore: 'velocitaNonValida' };
+
+  return { ok: true, giocatori, turniTotali, seme, velocita: velocita as Velocita };
 }

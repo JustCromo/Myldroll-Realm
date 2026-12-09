@@ -27,7 +27,7 @@ const modulo = creaModulo((impostazioni) => {
   contenitoreModulo.hidden = true;
   contenitoreGioco.hidden = false;
 
-  const dati: DatiScenaPartita = { stato, nuovaPartita: mostraModulo };
+  const dati: DatiScenaPartita = { stato, nuovaPartita: mostraModulo, velocita: impostazioni.velocita };
   gioco = new Phaser.Game({
     type: Phaser.AUTO,
     parent: contenitoreGioco,

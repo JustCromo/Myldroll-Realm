@@ -1,4 +1,4 @@
-import type { DefinizioneEvento, Effetto } from '../engine/tipi.ts';
+import type { DefinizioneCreatura, DefinizioneEvento, Effetto, EffettoReliquia } from '../engine/tipi.ts';
 import { formatta, testi } from '../i18n/testi.ts';
 
 /** Testo breve di un effetto, es. "+2 Monete" o "indietro di 3". */
@@ -22,9 +22,47 @@ export function descriviEffetto(e: Effetto): string {
         n: Math.abs(e.valore),
         statistica: testi.statistiche[e.statistica],
       });
+    case 'reliquia':
+      return e.rara ? t.reliquiaRara : t.reliquia;
     case 'nulla':
       return t.nulla;
   }
+}
+
+/** Cosa fa una reliquia, in una frase. */
+export function descriviReliquia(e: EffettoReliquia): string {
+  const t = testi.effettiReliquia;
+  switch (e.tipo) {
+    case 'bonusTiro':
+      return formatta(t.bonusTiro, { valore: e.valore, contesto: testi.contestiBonus[e.contesto] });
+    case 'moneteSuTiro':
+      return formatta(t.moneteSuTiro, e);
+    case 'moneteNegozio':
+      return formatta(t.moneteNegozio, e);
+    case 'aggiustiExtra':
+    case 'gloriaCreatura':
+    case 'moneteCreatura':
+    case 'moneteVia':
+    case 'scontoNegozio':
+    case 'scontoFuga':
+      return formatta(t[e.tipo], { valore: e.valore });
+  }
+}
+
+export function nomeCreatura(id: string): string {
+  return testi.nomiCreature[id as keyof typeof testi.nomiCreature] ?? id;
+}
+
+export function nomeReliquia(id: string): string {
+  return testi.nomiReliquie[id as keyof typeof testi.nomiReliquie] ?? id;
+}
+
+/** Ricompensa di una creatura battuta (senza la reliquia, che è a parte), es. "+3 Gloria, +2 Monete". */
+export function premioCreatura(c: DefinizioneCreatura): string {
+  const premio: Effetto[] = [];
+  if (c.gloria > 0) premio.push({ tipo: 'gloria', valore: c.gloria });
+  if (c.monete > 0) premio.push({ tipo: 'monete', valore: c.monete });
+  return descriviEffetti(premio.length > 0 ? premio : [{ tipo: 'nulla' }]);
 }
 
 export function descriviEffetti(effetti: Effetto[]): string {

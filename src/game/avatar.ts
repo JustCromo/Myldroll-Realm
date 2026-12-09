@@ -58,7 +58,10 @@ export function reazione(evento: EventoGioco): 'felice' | 'triste' | null {
     case 'scorciatoiaAperta':
       return 'felice';
     case 'tiroEvento':
+    case 'tiroCreatura':
       return evento.riuscito ? 'felice' : 'triste';
+    case 'reliquiaOttenuta':
+      return 'felice';
     case 'saltaProssimoTurno':
     case 'turnoSaltato':
     case 'usabileScartato':

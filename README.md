@@ -2,7 +2,7 @@
 
 Gioco da tavolo digitale in stile party game, costruito sul gioco dell'oca con dinamiche roguelike: percorso ad anello in 5 aree, d12, draghi, reliquie, eventi. Si gioca in 2-4 sullo stesso schermo; vince chi ha più Gloria dopo 30 turni.
 
-> Stato: **tappa 4 di 10**: partita giocabile nel browser, 1-4 giocatori umani a turno sullo stesso schermo e bot negli altri posti. Funzionano Via (Gloria, Monete e ricarica degli aggiusti), Fortuna/Sfortuna, Eventi, Leve, Portali e l'**economia**: Negozi con 3 oggetti a caso secondo l'area, 11 usabili (dadi speciali, Scudo, Trappola, Scambio, Portale tascabile, Fulmine), statistiche e aggiusti di Astuzia. Mancano creature, reliquie, draghi, Presagi e la mappa generata.
+> Stato: **tappa 5 di 10**: partita giocabile nel browser, 1-4 giocatori umani a turno sullo stesso schermo e bot negli altri posti. Funzionano Via, Fortuna/Sfortuna, Eventi, Leve, Portali, l'economia (Negozi, 11 usabili, aggiusti di Astuzia) e ora **creature** (25, 5 per area, con quelle rare) e **reliquie** (22 effetti passivi, massimo 5). Mancano draghi, Presagi, titoli e la mappa generata.
 >
 > Grafica: pixel art con la palette **Pergamena calda**. Avatar animati (fermo, cammina, felice, triste), tutte le caselle e le icone degli usabili disegnate. La mappa è ancora quella di prova: terreni, decorazioni e strutture del pacchetto pixel arrivano con la mappa generata (tappa 8).
 
@@ -26,14 +26,16 @@ Per `prova:browser` serve una volta `npx playwright install chromium-headless-sh
 
 ## Come si gioca (per ora)
 
-1. Nel modulo scegli per ogni posto **Giocatore** o **Bot**, il nome e l'**avatar** (sempre diversi tra i posti), poi i turni e, se vuoi, il seme.
+1. Nel modulo scegli per ogni posto **Giocatore** o **Bot**, il nome e l'**avatar** (sempre diversi tra i posti), poi i turni, se vuoi il seme e la **velocità delle animazioni** (lenta, normale, veloce).
 2. Prima di tirare puoi usare **un oggetto** dai bottoni sotto il dado: un dado speciale si tira al posto del d12; Trappola, Scambio, Portale tascabile e Fulmine hanno effetto subito; lo Scudo si attiva da solo sulla prossima Sfortuna.
 3. Premi **Tira il dado** (o Spazio/Invio). Se hai **aggiusti di Astuzia** scegli se correggere il tiro di ±1 (o ±2): sulla mappa vedi dove arriveresti. Spazio/Invio parte senza aggiusti. Gli aggiusti si ricaricano passando dal Via.
 4. Passando su un **Negozio** ti fermi (se hai Monete e posto per un oggetto): compri quello che vuoi tra 3 offerte e poi riparti con i passi rimasti.
 5. Ai bivi clicca sulla casella evidenziata o sul bottone **Strada A / B**.
-6. Sugli **Eventi** scegli tra la strada sicura e quella rischiosa (tiro di d12, a volte più una statistica).
-7. Sui **Portali** decidi se pagare e usarli; sulle **Leve** apri una scorciatoia per tutti.
-8. A fine partita vedi la classifica e il seme, per rigiocare la stessa partita.
+6. Sulle **Creature** vedi quanto serve (d12 + Forza e reliquie), la probabilità di vincere, il premio e la penalità: combatti o paga per scappare. Battendole a volte trovi una **reliquia**: ne scegli 1 fra 3 (con 5 reliquie scegli quale lasciare).
+7. Clicca un giocatore nel pannello per vedere la sua **scheda**: oggetti e reliquie con cosa fanno.
+8. Sugli **Eventi** scegli tra la strada sicura e quella rischiosa (tiro di d12, a volte più una statistica).
+9. Sui **Portali** decidi se pagare e usarli; sulle **Leve** apri una scorciatoia per tutti.
+10. A fine partita vedi la classifica e il seme, per rigiocare la stessa partita.
 
 ## Tecnologie
 
@@ -49,7 +51,7 @@ Per `prova:browser` serve una volta `npx playwright install chromium-headless-sh
 ```
 src/
   engine/   regole pure, senza grafica: stato, azioni, dadi, generatore con seme
-  data/     contenuti in JSON (mappa di prova, regole, tabelle, eventi, usabili, negozi) e schemi di controllo
+  data/     contenuti in JSON (mappa di prova, regole, tabelle, eventi, usabili, negozi, creature, reliquie) e schemi di controllo
   i18n/     testi per l'interfaccia (it.json)
   assets/   immagini pixel: avatar (spritesheet + avatars.json), caselle, usabili, icone, terreni e strutture della mappa
   bots/     strategie dei bot
@@ -64,8 +66,8 @@ tools/pixel/ script Python che generano gli asset pixel (vedi il README della ca
 
 - `nuovaPartita(config, seme)` crea lo stato iniziale.
 - `applicaAzione(stato, azione)` restituisce `{ ok: true, stato, eventi }` oppure `{ ok: false, errore }`. Lo stato ricevuto non viene mai modificato.
-- Azioni disponibili: `tira` (col d12 o con un dado speciale), `muovi` (aggiusto), `usaUsabile`, `compra`, `esciNegozio`, `scegliBivio`, `scegliEvento`, `scegliPortale`. Un solo usabile per turno.
-- I numeri da bilanciare (bonus del Via, Monete della Leva, massimo usabili…) stanno in `src/data/regole.json`; tabelle Fortuna/Sfortuna, eventi, usabili e assortimento dei negozi (`negozi.json`, pesi per area) nei rispettivi JSON. Si controllano tutti al caricamento con `caricaContenuti`.
+- Azioni disponibili: `tira` (col d12 o con un dado speciale), `muovi` (aggiusto), `usaUsabile`, `compra`, `esciNegozio`, `affrontaCreatura`, `scegliReliquia`, `scegliBivio`, `scegliEvento`, `scegliPortale`. Un solo usabile per turno.
+- I numeri da bilanciare (bonus del Via, Monete della Leva, massimo usabili…) stanno in `src/data/regole.json`; tabelle Fortuna/Sfortuna, eventi, usabili, assortimento dei negozi (`negozi.json`, pesi per area), creature e reliquie nei rispettivi JSON. Si controllano tutti al caricamento con `caricaContenuti`.
 - Le caselle raggiunte con un movimento "di effetto" (avanti/indietro, portale) non si attivano: niente reazioni a catena.
 - `classifica(stato)` ordina per Gloria; a pari merito si condivide il posto.
 - Tutto il caso passa da un generatore con seme salvato nello stato: con lo stesso seme la partita si ripete identica.

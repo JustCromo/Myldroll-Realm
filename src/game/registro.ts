@@ -1,6 +1,6 @@
 import type { EventoGioco, StatoPartita } from '../engine/tipi.ts';
 import { formatta, testi } from '../i18n/testi.ts';
-import { nomeUsabile } from './descrizioni.ts';
+import { nomeCreatura, nomeReliquia, nomeUsabile } from './descrizioni.ts';
 
 /** Riga del registro per un evento del motore, o null se l'evento non va scritto. */
 export function rigaRegistro(e: EventoGioco, stato: StatoPartita): string | null {
@@ -85,6 +85,24 @@ export function rigaRegistro(e: EventoGioco, stato: StatoPartita): string | null
         totale: e.totale,
         soglia: e.soglia,
       });
+    case 'creaturaIncontrata':
+      return formatta(t.creaturaIncontrata, { nome, creatura: nomeCreatura(e.creatura) });
+    case 'tiroCreatura':
+      return formatta(e.riuscito ? t.tiroCreaturaRiuscito : t.tiroCreaturaFallito, { dado: e.dado, bonus: e.bonus, totale: e.totale, soglia: e.soglia });
+    case 'fuga':
+      return formatta(t.fuga, { nome, monete: e.monete });
+    case 'creaturaBattuta':
+      return formatta(t.creaturaBattuta, { nome, creatura: nomeCreatura(e.creatura) });
+    case 'reliquiaOfferta':
+      return formatta(t.reliquiaOfferta, { nome });
+    case 'reliquiaOttenuta':
+      return formatta(t.reliquiaOttenuta, { nome, reliquia: nomeReliquia(e.reliquia) });
+    case 'reliquiaScartata':
+      return formatta(t.reliquiaScartata, { nome, reliquia: nomeReliquia(e.reliquia) });
+    case 'reliquiaRifiutata':
+      return formatta(t.reliquiaRifiutata, { nome });
+    case 'reliquiaAttivata':
+      return formatta(t.reliquiaAttivata, { nome, reliquia: nomeReliquia(e.reliquia) });
     case 'nuovoTurno':
       return formatta(t.nuovoTurno, { turno: e.turno });
     default:

@@ -19,9 +19,21 @@ import {
 } from './colori.ts';
 import { ANIMAZIONI, assegnaAvatar, chiaveAnimazione, fotogrammi, reazione } from './avatar.ts';
 import { AVATAR, CASELLE_DISEGNATE, urlAvatar, urlCasella, urlIcona, urlOggetto } from './risorse.ts';
-import { descrizioneUsabile, nomeUsabile, testiEvento } from './descrizioni.ts';
+import {
+  descriviEffetti,
+  descriviReliquia,
+  descrizioneUsabile,
+  nomeCreatura,
+  nomeReliquia,
+  nomeUsabile,
+  premioCreatura,
+  testiEvento,
+} from './descrizioni.ts';
 import { adattaMappa, scostamentoPedina, type Punto } from './layout.ts';
 import { Regia } from './regia.ts';
+import type { Velocita } from './impostazioni.ts';
+import { bonusCreatura, costoFuga, prezzoPer } from '../engine/flusso.ts';
+import { probabilitaRiuscita } from '../bots/semplice.ts';
 import { rigaRegistro } from './registro.ts';
 
 export const LARGHEZZA = 1280;
@@ -34,9 +46,13 @@ const SCALA_CASELLA = 2;
 const RAGGIO_CASELLA = 16;
 /** Avatar 32×32 a grandezza naturale sulla mappa, ×2 nel pannello e ×3 nella classifica. */
 const DISTANZA_PEDINA = 13;
-const DURATA_PASSO = 140;
-const PAUSA_BOT = 550;
-const PAUSA_SCELTA_BOT = 1400;
+/** Tempi a velocità "normale" (ms); la velocità scelta nel modulo li moltiplica. */
+const DURATA_PASSO = 270;
+const PAUSA_BOT = 1000;
+const PAUSA_SCELTA_BOT = 2000;
+const DURATA_DADO = 650;
+const DURATA_CARTELLO = 1700;
+const RITMO: Record<Velocita, number> = { lenta: 1.6, normale: 1, veloce: 0.45 };
 const RIGHE_REGISTRO = 5;
 const ALTEZZA_REGISTRO = 100;
 const LETTERE = ['A', 'B', 'C'];
@@ -60,6 +76,7 @@ export interface DatiScenaPartita {
   stato: StatoPartita;
   /** Chiamata dalla schermata finale con "Nuova partita". */
   nuovaPartita: () => void;
+  velocita?: Velocita;
 }
 
 const stile = (dimensione: number, colore = COLORE_TESTO): Phaser.Types.GameObjects.Text.TextStyle => ({
@@ -94,6 +111,12 @@ export class ScenaPartita extends Phaser.Scene {
   private bottoniScelta: Bottone[] = [];
   private segniScelta: Phaser.GameObjects.GameObject[] = [];
   private occupato = false;
+  /** Moltiplicatore dei tempi (velocità scelta nel modulo). */
+  private ritmo = 1;
+  /** Reliquia scelta mentre si decide quale lasciare (con le reliquie al massimo). */
+  private reliquiaDaPrendere: string | null = null;
+  private scheda: Phaser.GameObjects.GameObject[] = [];
+  private cartello: Phaser.GameObjects.GameObject[] = [];
 
   constructor() {
     super('Partita');
@@ -117,6 +140,10 @@ export class ScenaPartita extends Phaser.Scene {
     this.iconeGiocatori = [];
     this.segniTrappole = [];
     this.sceltaBersaglio = false;
+    this.reliquiaDaPrendere = null;
+    this.scheda = [];
+    this.cartello = [];
+    this.ritmo = RITMO[dati.velocita ?? 'normale'];
     this.registro = [];
     this.bottoniScelta = [];
     this.segniScelta = [];
@@ -295,6 +322,12 @@ export class ScenaPartita extends Phaser.Scene {
       this.add.image(PANNELLO_X + 32, y + 22, `avatar-${this.avatarGiocatori[i]}`, 0);
       this.righeGiocatori.push(this.add.text(PANNELLO_X + 56, y, '', { ...stile(13), lineSpacing: 1 }));
       this.iconeGiocatori.push([]);
+      // Clic sulla riga: scheda del giocatore (oggetti e reliquie spiegati).
+      this.add
+        .rectangle(PANNELLO_X + 8, y - 4, LARGHEZZA - PANNELLO_X - 16, Y.altezzaGiocatore - 2)
+        .setOrigin(0, 0)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerup', () => this.mostraScheda(i));
     });
     this.disegnaTrappole();
 
@@ -323,6 +356,7 @@ export class ScenaPartita extends Phaser.Scene {
   private creaLegenda(): void {
     const tipi = Object.keys(COLORI_CASELLA) as (keyof typeof COLORI_CASELLA)[];
     this.add.text(PANNELLO_X + 18, Y.legenda - 22, testi.partita.legenda, stile(12, COLORE_TESTO_SPENTO));
+    this.add.text(LARGHEZZA - 16, Y.legenda - 22, testi.partita.scheda, stile(11, COLORE_TESTO_SPENTO)).setOrigin(1, 0);
     tipi.forEach((tipo, i) => {
       const x = PANNELLO_X + 26 + (i % 4) * 90;
       const y = Y.legenda + Math.floor(i / 4) * 22;
@@ -346,7 +380,12 @@ export class ScenaPartita extends Phaser.Scene {
         formatta(testi.partita.monete, { valore: g.monete }),
         formatta(testi.partita.aggiusti, { n: g.aggiusti }),
       ].join('  ·  ');
-      const statistiche = formatta(testi.partita.statistiche, { forza: g.forza, fortuna: g.fortuna, astuzia: g.astuzia });
+      const statistiche = formatta(testi.partita.statistiche, {
+        forza: g.forza,
+        fortuna: g.fortuna,
+        astuzia: g.astuzia,
+        reliquie: g.reliquie.length,
+      });
       this.righeGiocatori[i]!.setText(`${nome}\n${dati}\n${statistiche}`);
 
       // Icone degli usabili (fino al massimo) a destra della riga; i posti vuoti restano vuoti.
@@ -374,6 +413,10 @@ export class ScenaPartita extends Phaser.Scene {
       this.testoMessaggio.setText(formatta(testi.partita.sceltaAggiusto, { nome: attivo.nome, valore: fase.valore }));
     } else if (fase.tipo === 'negozio') {
       this.testoMessaggio.setText(formatta(testi.negozio.monete, { monete: attivo.monete }));
+    } else if (fase.tipo === 'sceltaCreatura') {
+      this.testoMessaggio.setText(formatta(testi.registro.creaturaIncontrata, { nome: attivo.nome, creatura: nomeCreatura(fase.creatura) }));
+    } else if (fase.tipo === 'sceltaReliquia') {
+      this.testoMessaggio.setText(testi.reliquia.titolo);
     } else if (this.sceltaBersaglio) {
       this.testoMessaggio.setText(formatta(testi.partita.sceltaBersaglio, { nome: attivo.nome }));
     } else {
@@ -409,6 +452,14 @@ export class ScenaPartita extends Phaser.Scene {
     }
     if (fase.tipo === 'negozio') {
       this.mostraNegozio(fase.offerte, fase.comprati, umano && !this.occupato);
+      return;
+    }
+    if (fase.tipo === 'sceltaCreatura') {
+      this.mostraCreatura(fase.creatura, umano && !this.occupato);
+      return;
+    }
+    if (fase.tipo === 'sceltaReliquia') {
+      this.mostraReliquie(fase.opzioni, umano && !this.occupato);
       return;
     }
     if (!umano || this.occupato) return;
@@ -536,7 +587,7 @@ export class ScenaPartita extends Phaser.Scene {
     const pieno = g.usabili.length >= stato.contenuti.regole.maxUsabili;
     offerte.forEach((id, i) => {
       const x = cx + (i - (offerte.length - 1) / 2) * 190;
-      const prezzo = stato.contenuti.usabili.find((u) => u.id === id)?.prezzo ?? 0;
+      const prezzo = prezzoPer(stato, g, id) ?? 0;
       const carta = this.add.rectangle(x, cy + 10, 178, 210, numero(PALETTE.pergamena)).setStrokeStyle(2, COLORE_BORDO).setDepth(31);
       const segni: Phaser.GameObjects.GameObject[] = [carta];
       if (this.textures.exists(`oggetto-${id}`)) segni.push(this.add.image(x, cy - 60, `oggetto-${id}`).setScale(3).setDepth(32));
@@ -664,6 +715,244 @@ export class ScenaPartita extends Phaser.Scene {
     }
   }
 
+  /** Finestra al centro della mappa con fondo e titolo; restituisce il centro. */
+  private finestra(titolo: string, altezza: number, larghezza = 600): { cx: number; cy: number } {
+    const cx = LARGHEZZA_MAPPA / 2;
+    const cy = ALTEZZA / 2;
+    const fondo = this.add.rectangle(cx, cy, larghezza, altezza, COLORE_PANNELLO, 0.98).setStrokeStyle(3, COLORE_BORDO).setDepth(30);
+    const testo = this.add
+      .text(cx, cy - altezza / 2 + 16, titolo, { ...stile(24), fontStyle: 'bold' })
+      .setOrigin(0.5, 0)
+      .setDepth(31);
+    this.segniScelta.push(fondo, testo);
+    return { cx, cy };
+  }
+
+  private testoFinestra(x: number, y: number, testo: string, dimensione = 15, larghezza = 540): Phaser.GameObjects.Text {
+    const t = this.add
+      .text(x, y, testo, { ...stile(dimensione), align: 'center', wordWrap: { width: larghezza } })
+      .setOrigin(0.5, 0)
+      .setDepth(31);
+    this.segniScelta.push(t);
+    return t;
+  }
+
+  /** Creatura: chi è, quanto serve, cosa si vince o si perde; Combatti o Scappa. */
+  private mostraCreatura(id: string, attivo: boolean): void {
+    const stato = this.regia.stato;
+    const g = this.regia.attivo;
+    const c = stato.contenuti.creature.find((x) => x.id === id);
+    if (!g || !c) return;
+    const { cx, cy } = this.finestra(formatta(testi.creatura.titolo, { nome: nomeCreatura(id) }), 380);
+    // Finché non c'è il disegno della creatura si usa l'icona della casella, ingrandita.
+    const immagine = this.add.image(cx, cy - 92, 'casella-creatura').setScale(4).setDepth(31);
+    this.segniScelta.push(immagine);
+    this.tweens.add({ targets: immagine, y: immagine.y - 6, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const bonus = bonusCreatura(stato, g);
+    const percentuale = Math.round(probabilitaRiuscita(c.soglia, bonus) * 100);
+    const righe = [
+      ...(c.rara ? [testi.creatura.rara] : []),
+      formatta(testi.creatura.soglia, { soglia: c.soglia, bonus, percentuale }),
+      formatta(testi.creatura.premio, { premio: premioCreatura(c) }),
+      ...(c.reliquia > 0 ? [formatta(testi.creatura.reliquiaPossibile, { percentuale: c.reliquia })] : []),
+      formatta(testi.creatura.sconfitta, { penalita: descriviEffetti(c.sconfitta) }),
+    ];
+    this.testoFinestra(cx, cy - 46, righe.join('\n'), 15).setLineSpacing(4);
+    const fuga = costoFuga(stato, g);
+    const combatti = new Bottone(this, cx - 130, cy + 140, 220, testi.creatura.combatti, () => this.affronta('combatti'), { altezza: 42 });
+    const scappa = new Bottone(
+      this,
+      cx + 130,
+      cy + 140,
+      220,
+      fuga > 0 ? formatta(testi.creatura.fuggi, { monete: fuga }) : testi.creatura.fuggiGratis,
+      () => this.affronta('fuggi'),
+      { altezza: 42, dimensioneTesto: 16 },
+    );
+    combatti.attivo = attivo;
+    scappa.attivo = attivo && g.monete >= fuga;
+    for (const b of [combatti, scappa]) {
+      b.contenitore.setDepth(32);
+      this.bottoniScelta.push(b);
+    }
+  }
+
+  /** Reliquie offerte: una carta per reliquia; con le reliquie al massimo si sceglie poi quale lasciare. */
+  private mostraReliquie(opzioni: string[], attivo: boolean): void {
+    const stato = this.regia.stato;
+    const g = this.regia.attivo;
+    if (!g) return;
+    const massimo = stato.contenuti.regole.reliquie.massimo;
+    const pieno = g.reliquie.length >= massimo;
+    const { cx, cy } = this.finestra(testi.reliquia.titolo, 400);
+    this.testoFinestra(cx, cy - 150, formatta(pieno ? testi.reliquia.pieno : testi.reliquia.sottotitolo, { max: massimo }), 14);
+
+    if (this.reliquiaDaPrendere !== null && pieno) {
+      // Secondo passo: quale lasciare.
+      const nuova = this.reliquiaDaPrendere;
+      g.reliquie.forEach((id, i) => {
+        const b = new Bottone(this, cx, cy - 92 + i * 44, 420, formatta(testi.reliquia.lascia, { reliquia: nomeReliquia(id) }), () =>
+          this.prendiReliquia(nuova, id),
+        { altezza: 36, dimensioneTesto: 15 });
+        b.contenitore.setDepth(32);
+        b.attivo = attivo;
+        this.bottoniScelta.push(b);
+      });
+      const annulla = new Bottone(this, cx, cy + 160, 200, testi.partita.annulla, () => {
+        this.reliquiaDaPrendere = null;
+        this.aggiornaControlli();
+      }, { altezza: 34, dimensioneTesto: 15 });
+      annulla.contenitore.setDepth(32);
+      annulla.attivo = attivo;
+      this.bottoniScelta.push(annulla);
+      return;
+    }
+
+    opzioni.forEach((id, i) => {
+      const x = cx + (i - (opzioni.length - 1) / 2) * 190;
+      const def = stato.contenuti.reliquie.find((r) => r.id === id);
+      const carta = this.add
+        .rectangle(x, cy + 6, 178, 220, numero(def?.rara ? PALETTE.gloriaChiaro : PALETTE.pergamena))
+        .setStrokeStyle(2, COLORE_BORDO)
+        .setDepth(31);
+      this.segniScelta.push(carta);
+      this.testoFinestra(x, cy - 92, nomeReliquia(id), 15, 160).setFontStyle('bold');
+      if (def?.rara) this.testoFinestra(x, cy - 50, testi.reliquia.rara, 12, 160);
+      this.testoFinestra(x, cy - 28, def ? descriviReliquia(def.effetto) : '', 13, 160);
+      const b = new Bottone(this, x, cy + 92, 150, testi.reliquia.prendi, () => this.prendiReliquia(id, undefined), {
+        altezza: 32,
+        dimensioneTesto: 15,
+      });
+      b.contenitore.setDepth(32);
+      b.attivo = attivo;
+      this.bottoniScelta.push(b);
+    });
+    const nessuna = new Bottone(this, cx, cy + 162, 240, testi.reliquia.nessuna, () => this.prendiReliquia(null, undefined), {
+      altezza: 34,
+      dimensioneTesto: 15,
+    });
+    nessuna.contenitore.setDepth(32);
+    nessuna.attivo = attivo;
+    this.bottoniScelta.push(nessuna);
+  }
+
+  private prendiReliquia(reliquia: string | null, scarta: string | undefined): void {
+    if (this.occupato) return;
+    const g = this.regia.attivo;
+    if (!g) return;
+    const pieno = g.reliquie.length >= this.regia.stato.contenuti.regole.reliquie.massimo;
+    if (reliquia !== null && pieno && scarta === undefined) {
+      this.reliquiaDaPrendere = reliquia;
+      this.aggiornaControlli();
+      return;
+    }
+    this.reliquiaDaPrendere = null;
+    this.inviaSeValida(this.regia.azioneReliquia(reliquia, scarta));
+  }
+
+  private affronta(scelta: 'combatti' | 'fuggi'): void {
+    if (!this.occupato) this.inviaSeValida(this.regia.azioneCreatura(scelta));
+  }
+
+  /** Scheda di un giocatore sopra tutto: oggetti e reliquie con cosa fanno. Un clic la chiude. */
+  private mostraScheda(indice: number): void {
+    this.chiudiScheda();
+    const stato = this.regia.stato;
+    const g = stato.giocatori[indice];
+    if (!g) return;
+    const cx = LARGHEZZA_MAPPA / 2;
+    const cy = ALTEZZA / 2;
+    const velo = this.add.rectangle(0, 0, LARGHEZZA, ALTEZZA, COLORE_BORDO, 0.25).setOrigin(0, 0).setDepth(50).setInteractive();
+    velo.on('pointerup', () => this.chiudiScheda());
+    const fondo = this.add.rectangle(cx, cy, 620, 200, COLORE_PANNELLO, 1).setStrokeStyle(3, COLORE_BORDO).setDepth(51);
+    const righe: string[] = [
+      `${formatta(testi.partita.gloria, { valore: g.gloria })}  ·  ${formatta(testi.partita.monete, { valore: g.monete })}  ·  ${formatta(testi.partita.aggiusti, { n: g.aggiusti })}`,
+      formatta(testi.partita.statistiche, { forza: g.forza, fortuna: g.fortuna, astuzia: g.astuzia, reliquie: g.reliquie.length }),
+      formatta(testi.scheda.creature, { n: g.creatureBattute }),
+      '',
+      `${testi.scheda.usabili} (${g.usabili.length}/${stato.contenuti.regole.maxUsabili})`,
+      ...(g.usabili.length > 0 ? g.usabili.map((id) => `• ${nomeUsabile(id)}: ${descrizioneUsabile(id)}`) : [`• ${testi.scheda.nessuno}`]),
+      '',
+      `${testi.scheda.reliquie} (${g.reliquie.length}/${stato.contenuti.regole.reliquie.massimo})`,
+      ...(g.reliquie.length > 0
+        ? g.reliquie.map((id) => {
+            const def = stato.contenuti.reliquie.find((r) => r.id === id);
+            return `• ${nomeReliquia(id)}: ${def ? descriviReliquia(def.effetto) : ''}`;
+          })
+        : [`• ${testi.scheda.nessuno}`]),
+    ];
+    const corpo = this.add
+      .text(cx - 280, 0, righe.join('\n'), { ...stile(14), lineSpacing: 4, wordWrap: { width: 560 } })
+      .setDepth(52);
+    // Altezza della finestra adattata al contenuto: intestazione 90, testo, piede 40.
+    const altezza = Math.min(ALTEZZA - 40, 90 + corpo.height + 40);
+    const alto = cy - altezza / 2;
+    fondo.setSize(620, altezza).setPosition(cx, cy);
+    fondo.setDisplaySize(620, altezza);
+    corpo.setY(alto + 90);
+    const avatar = this.add.image(cx - 264, alto + 44, `avatar-${this.avatarGiocatori[indice]}`, 0).setScale(2).setDepth(52);
+    const titolo = this.add
+      .text(cx - 216, alto + 44, formatta(testi.scheda.titolo, { nome: g.nome }), { ...stile(24), fontStyle: 'bold' })
+      .setOrigin(0, 0.5)
+      .setDepth(52);
+    const chiudi = this.add.text(cx, alto + altezza - 12, testi.scheda.chiudi, stile(12, COLORE_TESTO_SPENTO)).setOrigin(0.5, 1).setDepth(52);
+    this.scheda = [velo, fondo, avatar, titolo, corpo, chiudi];
+  }
+
+  private chiudiScheda(): void {
+    for (const x of this.scheda) x.destroy();
+    this.scheda = [];
+  }
+
+  /** Cartello in alto sulla mappa con quello che è appena successo, per seguirlo bene. */
+  private mostraCartello(testo: string, colore: string = PALETTE.crema): void {
+    for (const x of this.cartello) {
+      this.tweens.killTweensOf(x);
+      x.destroy();
+    }
+    const cx = LARGHEZZA_MAPPA / 2;
+    const scritta = this.add
+      .text(cx, 26, testo, { ...stile(20, colore), fontStyle: 'bold', stroke: PALETTE.contorno, strokeThickness: 5, align: 'center' })
+      .setOrigin(0.5, 0)
+      .setDepth(40);
+    const fondo = this.add
+      .rectangle(cx, 20, scritta.width + 40, scritta.height + 14, COLORE_BORDO, 0.55)
+      .setOrigin(0.5, 0)
+      .setDepth(39);
+    this.cartello = [fondo, scritta];
+    for (const x of this.cartello) {
+      (x as Phaser.GameObjects.Text).setAlpha(0);
+      this.tweens.add({ targets: x, alpha: 1, duration: 150 * this.ritmo });
+      this.tweens.add({ targets: x, alpha: 0, delay: DURATA_CARTELLO * this.ritmo, duration: 300 * this.ritmo });
+    }
+  }
+
+  /**
+   * Piccola animazione del dado: l'icona trema e gira mentre i numeri scorrono a caso,
+   * poi si ferma sul risultato. Il caso qui è solo grafico: il risultato vero arriva dal motore.
+   */
+  private async animaDado(texture: string, facce: number, valore: number, finale: number = valore): Promise<void> {
+    this.iconaDado.setTexture(texture);
+    const durata = DURATA_DADO * this.ritmo;
+    const inizio = this.time.now;
+    this.tweens.add({ targets: this.iconaDado, angle: { from: -25, to: 25 }, duration: 90, yoyo: true, repeat: Math.ceil(durata / 180) });
+    this.tweens.add({ targets: this.iconaDado, scale: 3.6, duration: durata / 2, yoyo: true });
+    this.testoDado.setColor(COLORE_TESTO_SPENTO);
+    while (this.time.now - inizio < durata) {
+      this.testoDado.setText(String(1 + Math.floor(Math.random() * facce)));
+      await this.attesaFissa(60);
+    }
+    this.tweens.killTweensOf(this.iconaDado);
+    this.iconaDado.setAngle(0).setScale(3);
+    this.testoDado.setColor(COLORE_TESTO).setText(String(valore)).setScale(1.7);
+    await this.tween({ targets: this.testoDado, scale: 1, duration: 240, ease: 'Back.easeOut' });
+    if (finale !== valore) {
+      await this.attesa(350);
+      this.testoDado.setText(String(finale)).setScale(1.4);
+      await this.tween({ targets: this.testoDado, scale: 1, duration: 200, ease: 'Back.easeOut' });
+    }
+  }
+
   private togliScelte(): void {
     for (const segno of this.segniScelta) {
       this.tweens.killTweensOf(segno);
@@ -734,7 +1023,7 @@ export class ScenaPartita extends Phaser.Scene {
       // Sulle scelte il bot aspetta di più, così si fa in tempo a leggere (non sugli aggiusti, che sono a ogni tiro).
       const tipoFase = this.regia.stato.fase.tipo;
       const pausa = tipoFase === 'attesaTiro' || tipoFase === 'sceltaAggiusto' ? PAUSA_BOT : PAUSA_SCELTA_BOT;
-      this.time.delayedCall(pausa, () => {
+      this.time.delayedCall(pausa * this.ritmo, () => {
         const azione = this.regia.azioneBot();
         if (azione) void this.invia(azione, true);
       });
@@ -764,22 +1053,39 @@ export class ScenaPartita extends Phaser.Scene {
   private async animaEventi(eventi: EventoGioco[]): Promise<void> {
     for (const evento of eventi) {
       const riga = rigaRegistro(evento, this.regia.stato);
-      if (riga) this.scriviRegistro(riga);
+      // Per i tiri il risultato si scrive (e la pedina reagisce) solo quando il dado si è fermato.
+      const tiro = evento.tipo === 'dadoTirato' || evento.tipo === 'tiroTabella' || evento.tipo === 'tiroEvento' || evento.tipo === 'tiroCreatura';
       const umore = reazione(evento);
-      if (umore && 'giocatore' in evento) this.animaPedina(this.indiceGiocatore(evento.giocatore), umore);
+      const reagisci = () => {
+        if (umore && 'giocatore' in evento) this.animaPedina(this.indiceGiocatore(evento.giocatore), umore);
+      };
+      if (!tiro) {
+        if (riga) this.scriviRegistro(riga);
+        reagisci();
+      }
 
       switch (evento.tipo) {
-        case 'dadoTirato':
-        case 'tiroTabella':
-        case 'tiroEvento': {
-          const valore = evento.tipo === 'dadoTirato' ? evento.valore : evento.totale;
-          this.iconaDado.setTexture(
-            evento.tipo === 'dadoTirato' && this.textures.exists(`oggetto-${evento.dado}`) ? `oggetto-${evento.dado}` : 'icona-d12',
-          );
+        case 'dadoTirato': {
+          const texture = this.textures.exists(`oggetto-${evento.dado}`) ? `oggetto-${evento.dado}` : 'icona-d12';
+          await this.animaDado(texture, evento.facce * evento.tiri.length, evento.valore);
+          if (riga) this.scriviRegistro(riga);
           if (riga) this.testoMessaggio.setText(riga);
-          this.testoDado.setText(String(valore)).setScale(1.6);
-          await this.tween({ targets: this.testoDado, scale: 1, duration: 220, ease: 'Back.easeOut' });
-          await this.attesa(evento.tipo === 'dadoTirato' ? 200 : 600);
+          await this.attesa(350);
+          break;
+        }
+        case 'tiroTabella':
+        case 'tiroEvento':
+        case 'tiroCreatura': {
+          // Prima il d12, poi il totale con i bonus.
+          await this.animaDado('icona-d12', 12, evento.dado, evento.totale);
+          reagisci();
+          if (riga) this.scriviRegistro(riga);
+          if (riga) {
+            this.testoMessaggio.setText(riga);
+            const riuscito = evento.tipo === 'tiroTabella' ? null : evento.riuscito;
+            this.mostraCartello(riga, riuscito === null ? PALETTE.crema : riuscito ? PALETTE.gloriaChiaro : PALETTE.crema);
+          }
+          await this.attesa(900);
           break;
         }
         case 'passo': {
@@ -797,8 +1103,31 @@ export class ScenaPartita extends Phaser.Scene {
         case 'fermato': {
           const indice = this.indiceGiocatore(evento.giocatore);
           if (this.pedine[indice]?.anims.currentAnim?.key.endsWith('-cammina')) this.animaPedina(indice, 'fermo');
+          this.segnaArrivo(evento.casella);
+          await this.attesa(350);
           break;
         }
+        case 'turnoFinito':
+          await this.attesa(400);
+          break;
+        case 'passaggioVia':
+        case 'creaturaIncontrata':
+        case 'creaturaBattuta':
+        case 'fuga':
+        case 'reliquiaOttenuta':
+        case 'reliquiaScartata':
+        case 'reliquiaAttivata':
+        case 'saltaProssimoTurno':
+        case 'turnoSaltato':
+        case 'trappolaScattata':
+        case 'fulmine':
+        case 'usabileOttenuto':
+        case 'scudoUsato':
+        case 'eventoPescato':
+          if (riga) this.mostraCartello(riga, evento.tipo === 'creaturaBattuta' || evento.tipo === 'reliquiaOttenuta' ? PALETTE.gloriaChiaro : PALETTE.crema);
+          if (evento.tipo === 'turnoSaltato') this.aggiornaPannello();
+          await this.attesa(evento.tipo === 'reliquiaAttivata' ? 500 : 800);
+          break;
         case 'teletrasporto': {
           const indice = this.indiceGiocatore(evento.giocatore);
           const pedina = this.pedine[indice];
@@ -824,13 +1153,11 @@ export class ScenaPartita extends Phaser.Scene {
           await this.attesa(300);
           break;
         case 'trappolaPiazzata':
-        case 'trappolaScattata':
           this.disegnaTrappole();
           await this.attesa(300);
           break;
         case 'usabileUsato':
         case 'acquisto':
-        case 'scudoUsato':
           this.aggiornaPannello();
           if (riga) this.testoMessaggio.setText(riga);
           await this.attesa(350);
@@ -849,9 +1176,9 @@ export class ScenaPartita extends Phaser.Scene {
           break;
         }
         case 'nuovoTurno':
-        case 'turnoSaltato':
           this.aggiornaPannello();
-          await this.attesa(300);
+          if (riga) this.mostraCartello(riga);
+          await this.attesa(700);
           break;
         default:
           break;
@@ -889,13 +1216,27 @@ export class ScenaPartita extends Phaser.Scene {
     return this.regia.stato.giocatori.findIndex((g) => g.id === id);
   }
 
+  /** Anello che si allarga e sparisce sulla casella dove ci si è fermati. */
+  private segnaArrivo(idCasella: string): void {
+    const { x, y } = this.pos(idCasella);
+    const anello = this.add.circle(x, y, RAGGIO_CASELLA + 2).setStrokeStyle(3, numero(PALETTE.gloria)).setDepth(9);
+    this.tweens.add({ targets: anello, scale: 1.8, alpha: 0, duration: 600 * this.ritmo, onComplete: () => anello.destroy() });
+  }
+
+  /** Tween con la durata adattata alla velocità scelta. */
   private tween(config: Phaser.Types.Tweens.TweenBuilderConfig): Promise<void> {
+    const durata = typeof config.duration === 'number' ? config.duration * this.ritmo : config.duration;
     return new Promise((fatto) => {
-      this.tweens.add({ ...config, onComplete: () => fatto() });
+      this.tweens.add({ ...config, duration: durata, onComplete: () => fatto() });
     });
   }
 
+  /** Pausa adattata alla velocità scelta. */
   private attesa(ms: number): Promise<void> {
+    return this.attesaFissa(ms * this.ritmo);
+  }
+
+  private attesaFissa(ms: number): Promise<void> {
     return new Promise((fatto) => {
       this.time.delayedCall(ms, () => fatto());
     });

@@ -1,13 +1,16 @@
 import { z } from 'zod';
 import {
   AREE,
+  CONTESTI_BONUS,
   EFFETTI_USABILE,
   RARITA,
   STATISTICHE,
   TIPI_CASELLA,
   type Casella,
   type Contenuti,
+  type DefinizioneCreatura,
   type DefinizioneEvento,
+  type DefinizioneReliquia,
   type Effetto,
   type Mappa,
   type RigaTabella,
@@ -179,16 +182,24 @@ const SchemaEffetto = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('saltaTurno') }).strict(),
   z.object({ tipo: z.literal('usabile'), rarita: z.enum(RARITA) }).strict(),
   z.object({ tipo: z.literal('statistica'), statistica: z.enum(STATISTICHE), valore: Intero(-2, 2) }).strict(),
+  z.object({ tipo: z.literal('reliquia'), rara: z.boolean() }).strict(),
   z.object({ tipo: z.literal('nulla') }).strict(),
 ]);
 
-/** Al massimo un effetto di movimento per lista: il movimento si applica per ultimo. */
+const eMovimento = (e: { tipo: string }) => e.tipo === 'avanza' || e.tipo === 'indietreggia';
+
+/**
+ * Al massimo un effetto di movimento per lista (si applica per ultimo) e al massimo una reliquia,
+ * mai insieme a un movimento (la scelta della reliquia chiude il turno).
+ */
 const SchemaEffetti = z
   .array(SchemaEffetto)
   .min(1)
   .max(6)
-  .refine((lista) => lista.filter((e) => e.tipo === 'avanza' || e.tipo === 'indietreggia').length <= 1, {
-    message: 'al massimo un movimento per lista di effetti',
+  .refine((lista) => lista.filter(eMovimento).length <= 1, { message: 'al massimo un movimento per lista di effetti' })
+  .refine((lista) => lista.filter((e) => e.tipo === 'reliquia').length <= 1, { message: 'al massimo una reliquia per lista' })
+  .refine((lista) => !(lista.some(eMovimento) && lista.some((e) => e.tipo === 'reliquia')), {
+    message: 'reliquia e movimento non possono stare nella stessa lista',
   });
 
 const SchemaRegole = z
@@ -202,6 +213,8 @@ const SchemaRegole = z
     negozio: z.object({ offerte: Intero(1, 6) }).strict(),
     trappola: z.object({ monete: Intero(0, 50) }).strict(),
     fulmine: z.object({ monete: Intero(0, 50) }).strict(),
+    creature: z.object({ fuga: Intero(0, 50) }).strict(),
+    reliquie: z.object({ massimo: Intero(1, 10), offerte: Intero(1, 5) }).strict(),
   })
   .strict()
   .refine((r) => r.statisticaIniziale <= r.statisticaMassima, { message: 'statistica iniziale oltre il massimo' });
@@ -252,12 +265,52 @@ const SchemaAssortimento = z
   >)
   .strict();
 
+const SchemaCreature = z
+  .array(
+    z
+      .object({
+        id: SchemaId,
+        area: z.enum(AREE),
+        soglia: Intero(1, 30),
+        gloria: Intero(0, 10),
+        monete: Intero(0, 30),
+        reliquia: Intero(0, 100),
+        reliquiaRara: z.boolean(),
+        rara: z.boolean(),
+        // La sconfitta non può dare reliquie.
+        sconfitta: SchemaEffetti.refine((l) => !l.some((e) => e.tipo === 'reliquia'), { message: 'niente reliquie in una sconfitta' }),
+      })
+      .strict(),
+  )
+  .min(1)
+  .max(500);
+
+const Valore = Intero(1, 10);
+const SchemaEffettoReliquia = z.discriminatedUnion('tipo', [
+  z.object({ tipo: z.literal('bonusTiro'), contesto: z.enum(CONTESTI_BONUS), valore: Intero(1, 5) }).strict(),
+  z.object({ tipo: z.literal('moneteSuTiro'), faccia: Intero(1, 100), monete: Valore }).strict(),
+  z.object({ tipo: z.literal('aggiustiExtra'), valore: Intero(1, 3) }).strict(),
+  z.object({ tipo: z.literal('moneteNegozio'), monete: Valore }).strict(),
+  z.object({ tipo: z.literal('gloriaCreatura'), valore: Intero(1, 5) }).strict(),
+  z.object({ tipo: z.literal('moneteCreatura'), valore: Valore }).strict(),
+  z.object({ tipo: z.literal('moneteVia'), valore: Valore }).strict(),
+  z.object({ tipo: z.literal('scontoNegozio'), valore: Valore }).strict(),
+  z.object({ tipo: z.literal('scontoFuga'), valore: Valore }).strict(),
+]);
+
+const SchemaReliquie = z
+  .array(z.object({ id: SchemaId, rara: z.boolean(), effetto: SchemaEffettoReliquia }).strict())
+  .min(1)
+  .max(200);
+
 export interface FileContenuti {
   regole: unknown;
   tabelle: unknown;
   eventi: unknown;
   usabili: unknown;
   assortimento: unknown;
+  creature: unknown;
+  reliquie: unknown;
 }
 
 /** Controlla i file dei contenuti e li restituisce pronti per il motore. */
@@ -272,6 +325,26 @@ export function caricaContenuti(file: FileContenuti): Contenuti {
   if (!usabili.success) throw errore('File usabili', usabili);
   const assortimento = SchemaAssortimento.safeParse(file.assortimento);
   if (!assortimento.success) throw errore('File negozi', assortimento);
+  const creature = SchemaCreature.safeParse(file.creature);
+  if (!creature.success) throw errore('File creature', creature);
+  const reliquie = SchemaReliquie.safeParse(file.reliquie);
+  if (!reliquie.success) throw errore('File reliquie', reliquie);
+
+  for (const [nome, lista] of [
+    ['Creature', creature.data],
+    ['Reliquie', reliquie.data],
+  ] as const) {
+    const visti = new Set<string>();
+    for (const x of lista) {
+      if (visti.has(x.id)) throw new ErroreDati(`${nome} non valide: id ripetuto "${x.id}"`);
+      visti.add(x.id);
+    }
+  }
+  for (const area of AREE) {
+    if (!creature.data.some((c) => c.area === area)) throw new ErroreDati(`Creature non valide: nessuna creatura per l'area "${area}"`);
+  }
+  // Una reliquia promessa deve poter uscire: servono reliquie non rare (e rare, se promesse rare).
+  const serveReliquia = (rara: boolean) => reliquie.data.some((r) => rara || !r.rara);
 
   controllaTabella('fortuna', tabelle.data.fortuna);
   controllaTabella('sfortuna', tabelle.data.sfortuna);
@@ -297,11 +370,16 @@ export function caricaContenuti(file: FileContenuti): Contenuti {
     ...tabelle.data.fortuna.map((r) => r.effetti),
     ...tabelle.data.sfortuna.map((r) => r.effetti),
     ...eventi.data.flatMap((e) => [e.sicura, e.rischiosa.successo, e.rischiosa.fallimento]),
+    ...creature.data.map((c) => c.sconfitta),
+    ...creature.data.filter((c) => c.reliquia > 0).map((c) => [{ tipo: 'reliquia', rara: c.reliquiaRara } as const]),
   ];
   for (const lista of tutteLeListe) {
     for (const effetto of lista) {
       if (effetto.tipo === 'usabile' && !raritaPresenti.has(effetto.rarita)) {
         throw new ErroreDati(`Contenuti non validi: nessun usabile di rarità "${effetto.rarita}"`);
+      }
+      if (effetto.tipo === 'reliquia' && !serveReliquia(effetto.rara)) {
+        throw new ErroreDati('Contenuti non validi: una reliquia promessa non può mai uscire');
       }
     }
   }
@@ -319,6 +397,8 @@ export function caricaContenuti(file: FileContenuti): Contenuti {
     usabili: usabili.data,
     // Le aree senza assortimento non compaiono (nessun campo "undefined").
     assortimento: Object.fromEntries(Object.entries(assortimento.data).filter(([, pesi]) => pesi !== undefined)),
+    creature: creature.data as DefinizioneCreatura[],
+    reliquie: reliquie.data as DefinizioneReliquia[],
   });
 }
 
