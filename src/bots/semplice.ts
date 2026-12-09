@@ -1,4 +1,4 @@
-import { arrivoConAggiusto, bonusCreatura, costoFuga, definizioneUsabile, draghiPresenti, ePrimo, prezzoPer, reameAttivo, sogliaCreatura } from '../engine/flusso.ts';
+import { arrivoConAggiusto, bonusCreatura, costoFuga, definizioneUsabile, draghiPresenti, ePrimo, prezzoPer, nelReame, reameAttivo, sogliaCreatura } from '../engine/flusso.ts';
 import { trovaCasella } from '../engine/mappa.ts';
 import type { Azione, Giocatore, StatoPartita, TipoCasella } from '../engine/tipi.ts';
 
@@ -124,7 +124,7 @@ function santuarioUtile(stato: StatoPartita, g: Giocatore, id: string): boolean 
 /** Aggiusto che porta sulla casella migliore; a parità, quello che costa meno. */
 function aggiustoMigliore(stato: StatoPartita, g: Giocatore, valore: number): { aggiusto: number; punteggio: number } {
   // Con l'Ombra il bot vede solo le caselle già scoperte, come le persone.
-  const coperta = (id: string) => reameAttivo(stato)?.tipo === 'ombra' && !stato.reame!.scoperte.includes(id);
+  const coperta = (id: string) => reameAttivo(stato)?.tipo === 'ombra' && nelReame(stato, id) && !stato.reame!.scoperte.includes(id);
   let migliore = 0;
   let punteggio = -Infinity;
   const candidati = [0];

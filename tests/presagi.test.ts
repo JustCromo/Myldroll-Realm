@@ -145,8 +145,11 @@ describe('Presagi', () => {
 
   it('Presagio e Drago d\'Oro si sommano', () => {
     const s = conPresagio('mercatoNero');
-    s.reame = { drago: 'oro', bivi: [], ghiaccio: [], chiuse: [], scoperte: [] };
+    s.reame = { drago: 'oro', zone: [], caselle: [g1(s).posizione], bivi: [], ghiaccio: [], chiuse: [], scoperte: [] };
     expect(prezzoPer(s, g1(s), 'd20')).toBe(9);
+    // Fuori dalle zone dell'Oro vale solo il Presagio.
+    s.reame.caselle = [];
+    expect(prezzoPer(s, g1(s), 'd20')).toBeLessThan(9);
   });
 });
 

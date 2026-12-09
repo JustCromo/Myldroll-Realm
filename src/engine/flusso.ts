@@ -26,6 +26,8 @@ import type {
   SfidaInCorso,
   Statistica,
   StatoPartita,
+  StatoReame,
+  ZonaReame,
   UsabileDado,
 } from './tipi.ts';
 
@@ -75,10 +77,11 @@ export function moneteIniziali(contenuti: StatoPartita['contenuti'], presagio: s
   return (p?.modificatori ?? []).reduce((a, m) => a + (m.tipo === 'moneteIniziali' ? m.valore : 0), 0);
 }
 
-/** Monete guadagnate da una casella: Drago d'Oro e Presagio (mai meno di 1). */
-function moneteDaCasella(stato: StatoPartita, valore: number): number {
+/** Monete guadagnate su una casella: Drago d'Oro (nelle sue zone) e Presagio (mai meno di 1). */
+function moneteDaCasella(stato: StatoPartita, valore: number, casella: string): number {
   const percentuale = modificatori(stato, 'moneteCaselle').reduce((a, m) => a + m.percentuale, 0);
-  return Math.max(1, Math.floor((valore * moltiplicatoreOro(stato) * (100 + percentuale)) / 100));
+  const oro = nelReame(stato, casella) ? moltiplicatoreOro(stato) : 1;
+  return Math.max(1, Math.floor((valore * oro * (100 + percentuale)) / 100));
 }
 
 // ---------- rimonta ----------
@@ -142,7 +145,7 @@ export function prezzoPer(stato: StatoPartita, g: Giocatore, id: string): number
   const percentuale = modificatori(stato, 'prezzi').reduce((a, m) => a + m.percentuale, 0);
   const conPresagio = Math.ceil((base * (100 + percentuale)) / 100);
   const r = reameAttivo(stato);
-  const rincarato = r?.tipo === 'oro' ? Math.ceil((conPresagio * (100 + r.rincaro)) / 100) : conPresagio;
+  const rincarato = r?.tipo === 'oro' && nelReame(stato, g.posizione) ? Math.ceil((conPresagio * (100 + r.rincaro)) / 100) : conPresagio;
   return Math.max(1, rincarato - sommaValori(stato, g, 'scontoNegozio'));
 }
 
@@ -504,11 +507,12 @@ function attivaCasella(ctx: Contesto, g: Giocatore): void {
         return;
       }
       const trasformazione = reameAttivo(ctx.stato);
-      if (casella.tipo === 'sfortuna' && trasformazione?.tipo === 'brace' && trasformazione.moneteBruciate > 0) {
+      const zona = nelReame(ctx.stato, casella.id);
+      if (casella.tipo === 'sfortuna' && zona && trasformazione?.tipo === 'brace' && trasformazione.moneteBruciate > 0) {
         ctx.eventi.push({ tipo: 'braceBrucia', giocatore: g.id });
         cambiaMonete(ctx, g, -trasformazione.moneteBruciate);
       }
-      const rigoglio = casella.tipo === 'fortuna' && trasformazione?.tipo === 'rigoglio' ? trasformazione.bonus : 0;
+      const rigoglio = casella.tipo === 'fortuna' && zona && trasformazione?.tipo === 'rigoglio' ? trasformazione.bonus : 0;
       // Rimonta: chi è ultimo in Gloria prende qualche Moneta sulle Fortune e ha Sfortune più leggere.
       let rimonta = 0;
       if (eUltimo(ctx.stato, g)) {
@@ -550,7 +554,7 @@ function attivaCasella(ctx: Contesto, g: Giocatore): void {
         ctx.stato.scorciatoieAperte.push(scorciatoia);
         ctx.eventi.push({ tipo: 'scorciatoiaAperta', giocatore: g.id, scorciatoia });
         const leva = ctx.stato.contenuti.regole.leva.monete;
-        if (leva > 0) cambiaMonete(ctx, g, moneteDaCasella(ctx.stato, leva));
+        if (leva > 0) cambiaMonete(ctx, g, moneteDaCasella(ctx.stato, leva, g.posizione));
       }
       fineTurno(ctx, g);
       return;
@@ -706,7 +710,7 @@ function applicaEffetti(ctx: Contesto, g: Giocatore, effetti: Effetto[]): void {
     switch (e.tipo) {
       case 'monete':
         // Drago dell'Oro: le Monete guadagnate dalle caselle si moltiplicano.
-        cambiaMonete(ctx, g, e.valore > 0 ? moneteDaCasella(ctx.stato, e.valore) : e.valore);
+        cambiaMonete(ctx, g, e.valore > 0 ? moneteDaCasella(ctx.stato, e.valore, g.posizione) : e.valore);
         break;
       case 'gloria':
         cambiaGloria(ctx, g, e.valore);
@@ -978,6 +982,8 @@ function inizioTurno(ctx: Contesto): void {
   const r = reameAttivo(stato);
   if (r?.tipo === 'vento') {
     for (const g of stato.giocatori) {
+      // Il vento soffia solo nelle zone del Reame.
+      if (!nelReame(stato, g.posizione)) continue;
       const passi = ctx.rng.intero(0, 1) === 0 ? -r.passi : r.passi;
       ctx.eventi.push({ tipo: 'vento', giocatore: g.id, passi });
       if (passi < 0) indietreggia(ctx, g, -passi);
@@ -1032,9 +1038,22 @@ function applicaReame(ctx: Contesto, drago: string): void {
   const stato = ctx.stato;
   const def = definizioneDrago(stato, drago);
   if (!def) return;
-  const reame = { drago, bivi: [] as string[], ghiaccio: [] as string[], chiuse: [] as { da: string; verso: string }[], scoperte: [stato.mappa.partenza] };
+  const t = def.reame;
+  // Le zone si scelgono prima; maree e frane ne centrano una su un bivio, così hanno sempre effetto.
+  const tutte = Object.values(stato.mappa.caselle);
+  const biviMappa = tutte.filter((c) => c.successivi.length > 1).map((c) => c.id);
+  const { zone, caselle: nelleZone } = scegliZone(ctx, t.tipo === 'maree' || t.tipo === 'frana' ? biviMappa : []);
+  const reame: StatoReame = {
+    drago,
+    zone,
+    caselle: nelleZone,
+    bivi: [],
+    ghiaccio: [],
+    chiuse: [],
+    scoperte: [stato.mappa.partenza],
+  };
   stato.reame = reame;
-  const caselle = Object.values(stato.mappa.caselle);
+  const caselle = tutte.filter((c) => nelleZone.includes(c.id));
   const normali = () => mescola(ctx.rng, caselle.filter((c) => c.tipo === 'normale').map((c) => c.id));
   const bivi = () => mescola(ctx.rng, caselle.filter((c) => c.successivi.length > 1).map((c) => c.id));
   const cambiate: { id: string; tipo: Casella['tipo'] }[] = [];
@@ -1043,7 +1062,6 @@ function applicaReame(ctx: Contesto, drago: string): void {
     cambiate.push({ id, tipo });
   };
   const aperte: string[] = [];
-  const t = def.reame;
   switch (t.tipo) {
     case 'brace':
       for (const id of normali().slice(0, t.caselle)) cambia(id, 'sfortuna');
@@ -1087,12 +1105,51 @@ function applicaReame(ctx: Contesto, drago: string): void {
   ctx.eventi.push({
     tipo: 'trasformazione',
     drago,
+    zone: zone.map((z) => ({ ...z })),
     caselle: cambiate,
     ghiaccio: [...reame.ghiaccio],
     bivi: [...reame.bivi],
     crolli: reame.chiuse.map((c) => ({ ...c })),
     scorciatoie: aperte,
   });
+}
+
+/**
+ * Zone del Reame: `numero` cerchi centrati su caselle a caso (mai il Via), lontani fra loro quando si può.
+ * Se `preferite` non è vuota, il primo centro è una di quelle.
+ */
+function scegliZone(ctx: Contesto, preferite: string[]): { zone: ZonaReame[]; caselle: string[] } {
+  const stato = ctx.stato;
+  const { numero, raggio } = stato.contenuti.regole.draghi.zoneReame;
+  const tutte = Object.values(stato.mappa.caselle).filter((c) => c.id !== stato.mappa.partenza);
+  const zone: ZonaReame[] = [];
+  const lontana = (c: { x: number; y: number }) => zone.every((z) => Math.hypot(z.x - c.x, z.y - c.y) >= raggio * 1.5);
+  const primo = mescola(ctx.rng, preferite.filter((id) => id !== stato.mappa.partenza))[0];
+  if (primo !== undefined) {
+    const c = stato.mappa.caselle[primo]!;
+    zone.push({ x: c.x, y: c.y, raggio });
+  }
+  const candidate = mescola(ctx.rng, tutte.map((c) => c.id));
+  for (const id of candidate) {
+    if (zone.length >= numero) break;
+    const c = stato.mappa.caselle[id]!;
+    if (lontana(c)) zone.push({ x: c.x, y: c.y, raggio });
+  }
+  // Mappa piccola: se non ci stanno lontane, si accettano vicine.
+  for (const id of candidate) {
+    if (zone.length >= numero) break;
+    const c = stato.mappa.caselle[id]!;
+    if (!zone.some((z) => z.x === c.x && z.y === c.y)) zone.push({ x: c.x, y: c.y, raggio });
+  }
+  const caselle = Object.values(stato.mappa.caselle)
+    .filter((c) => c.id !== stato.mappa.partenza && zone.some((z) => Math.hypot(z.x - c.x, z.y - c.y) <= z.raggio))
+    .map((c) => c.id);
+  return { zone, caselle };
+}
+
+/** True se la casella è dentro una zona trasformata dal Drago del Reame. */
+export function nelReame(stato: StatoPartita, id: string): boolean {
+  return stato.reame?.caselle.includes(id) ?? false;
 }
 
 /** Casella a `passi` passi in avanti seguendo sempre la prima strada. */

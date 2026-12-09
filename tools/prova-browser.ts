@@ -68,7 +68,7 @@ try {
   await pagina.screenshot({ path: join(cartella, '2-inizio.png') });
   // Finestra d'inizio con Presagio e titoli: finché è aperta non si gioca.
   if (await pagina.evaluate(() => (window as any).__myldroll.prontaPerUmano())) throw new Error('la finestra d\'inizio non ferma la partita');
-  await pagina.mouse.click(450, 530);
+  await pagina.keyboard.press('Enter');
   await pagina.waitForTimeout(300);
 
   let tiriUmano = 0;
@@ -108,8 +108,17 @@ try {
       await pagina.waitForTimeout(1800);
       await scatta(`drago-${draghi}-sfida`);
       if (draghi === 3) {
-        await pagina.waitForTimeout(2500);
+        // A trasformazione finita, vista intera per vedere le zone del Reame, poi si torna allo zoom di prima.
+        await pagina.waitForFunction(() => (window as any).__myldroll.stato()?.reame !== null, null, { timeout: 20000 });
+        await pagina.waitForTimeout(6000);
+        await pagina.mouse.click(26, 24);
+        await pagina.mouse.click(26, 24);
+        await pagina.waitForTimeout(500);
         await scatta('reame');
+        const zone = await pagina.evaluate(() => (window as any).__myldroll.stato().reame.zone.length);
+        if (zone < 1) throw new Error('il Reame non ha zone');
+        await pagina.mouse.click(64, 24);
+        await pagina.waitForTimeout(300);
       }
     }
     // Si gioca solo quando le animazioni sono finite e tocca a un umano, come farebbe una persona.

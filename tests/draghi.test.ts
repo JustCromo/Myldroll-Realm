@@ -450,27 +450,74 @@ describe('Drago del Reame', () => {
     expect(g1(dopo.stato).posizione).toBe(stato.mappa.caselle[id]!.successivi[0]);
   });
 
-  it('Tempesta: a ogni nuovo turno il vento sposta tutti di ±2, e compaiono portali', () => {
+  it('Tempesta: a ogni nuovo turno il vento sposta di ±2 chi è nelle zone, e compaiono portali', () => {
     const { stato, eventi } = conReame('tempesta');
     const t = trasformazione(eventi);
     expect(t.caselle.length).toBeGreaterThan(0);
     for (const c of t.caselle) expect(stato.mappa.caselle[c.id]!.portale).toBeDefined();
-    // turno 2 → 3: vento per tutti
+    // turno 2 → 3: vento per chi è nelle zone (qui g1 sì, g2 no)
     stato.indiceGiocatore = 1;
     g2(stato).posizione = 'a6';
+    stato.reame!.caselle = [g1(stato).posizione];
     const dopo = ok(tira(conTiri(stato, [1]), 'g2'));
     const venti = dopo.eventi.filter((e) => e.tipo === 'vento');
-    expect(venti).toHaveLength(2);
-    for (const v of venti) expect(Math.abs(v.tipo === 'vento' ? v.passi : 0)).toBe(2);
+    expect(venti).toHaveLength(1);
+    expect(venti[0]).toMatchObject({ giocatore: 'g1' });
+    expect(Math.abs(venti[0]!.tipo === 'vento' ? venti[0]!.passi : 0)).toBe(2);
   });
 
-  it('Oro: Monete delle caselle doppie, prezzi +50%', () => {
+  it('Oro: nelle sue zone Monete delle caselle doppie e prezzi +50%; fuori no', () => {
     const { stato } = conReame('oro');
+    stato.reame!.caselle = [g1(stato).posizione, 'f'];
     expect(prezzoPer(stato, g1(stato), 'd4')).toBe(5);
     expect(prezzoPer(stato, g1(stato), 'd20')).toBe(18);
     g1(stato).posizione = 'l';
-    const dopo = ok(tira(conTiri(stato, [1, 1]))); // Fortuna 1+1 = 2 → +2 Monete, raddoppiate
-    expect(dopo.eventi).toContainEqual(expect.objectContaining({ tipo: 'monete', giocatore: 'g1', variazione: 4 }));
+    // Fortuna 1+1 = 2 → +2 Monete, raddoppiate sulla casella f che è nella zona.
+    const dentro = ok(tira(conTiri(stato, [1, 1])));
+    expect(dentro.eventi).toContainEqual(expect.objectContaining({ tipo: 'monete', giocatore: 'g1', variazione: 4 }));
+    stato.reame!.caselle = [];
+    expect(prezzoPer(stato, g1(stato), 'd4')).toBe(3);
+    const fuori = ok(tira(conTiri(stato, [1, 1])));
+    expect(fuori.eventi).toContainEqual(expect.objectContaining({ tipo: 'monete', giocatore: 'g1', variazione: 2 }));
+  });
+
+  it('le zone: quante dice la regola, mai sul Via, effetti solo dentro', () => {
+    for (const drago of ['fuoco', 'bosco', 'gelo', 'tempesta']) {
+      const { stato, eventi } = conReame(drago, (s) => {
+        s.contenuti.regole.draghi.zoneReame = { numero: 2, raggio: 2 };
+      });
+      const t = trasformazione(eventi);
+      expect(t.zone).toHaveLength(2);
+      expect(stato.reame!.zone).toEqual(t.zone);
+      expect(stato.reame!.caselle).not.toContain('via');
+      for (const id of stato.reame!.caselle) {
+        const c = stato.mappa.caselle[id]!;
+        expect(t.zone.some((z) => Math.hypot(z.x - c.x, z.y - c.y) <= z.raggio)).toBe(true);
+      }
+      for (const c of t.caselle) expect(stato.reame!.caselle).toContain(c.id);
+      for (const id of t.ghiaccio) expect(stato.reame!.caselle).toContain(id);
+    }
+  });
+
+  it('maree e frane centrano una zona su un bivio', () => {
+    for (const drago of ['marea', 'pietra']) {
+      const { stato } = conReame(drago, (s) => {
+        s.contenuti.regole.draghi.zoneReame = { numero: 1, raggio: 1 };
+      });
+      expect(stato.reame!.caselle).toContain('b');
+    }
+  });
+
+  it('Fuoco: la brace brucia Monete solo sulle Sfortune dentro le zone', () => {
+    const giocaSf = (dentro: boolean) => {
+      const { stato } = conReame('fuoco');
+      stato.reame!.caselle = dentro ? ['sf'] : [];
+      g1(stato).posizione = 'a3';
+      g1(stato).monete = 5;
+      return ok(tira(conTiri(stato, [1, 12]))).eventi;
+    };
+    expect(giocaSf(true).some((e) => e.tipo === 'braceBrucia')).toBe(true);
+    expect(giocaSf(false).some((e) => e.tipo === 'braceBrucia')).toBe(false);
   });
 
   it('Ombra: le caselle si scoprono quando qualcuno ci si ferma', () => {

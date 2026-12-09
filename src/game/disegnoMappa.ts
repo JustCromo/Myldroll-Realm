@@ -2,6 +2,8 @@ import * as Phaser from 'phaser';
 import { AREE } from '../engine/tipi.ts';
 import { DECORAZIONI, disegnaMondo, STRUTTURE, type DisegnoMondo, type Pixel } from '../mapgen/disegno.ts';
 import type { MappaGenerata } from '../mapgen/index.ts';
+import type { ZonaReame } from '../engine/tipi.ts';
+import { trasformaZone } from './zoneReame.ts';
 import { urlDecorazione, urlStruttura, urlTerreno } from './risorse.ts';
 
 const chiaveTerreno = (area: string, v: number) => `terreno-${area}_${v}`;
@@ -51,4 +53,15 @@ export function creaTextureMondo(scena: Phaser.Scene, gen: MappaGenerata, chiave
   texture.refresh();
   texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
   return disegno;
+}
+
+/** Trasforma la texture del mondo nelle zone del Drago del Reame (vedi zoneReame.ts). */
+export function trasformaTextureMondo(scena: Phaser.Scene, chiave: string, zone: readonly ZonaReame[], drago: string, seme: number): void {
+  const texture = scena.textures.get(chiave) as Phaser.Textures.CanvasTexture;
+  if (!(texture instanceof Phaser.Textures.CanvasTexture)) return;
+  const ctx = texture.getContext();
+  const immagine = ctx.getImageData(0, 0, texture.width, texture.height);
+  trasformaZone(immagine.data, texture.width, texture.height, zone, drago, seme);
+  ctx.putImageData(immagine, 0, 0);
+  texture.refresh();
 }

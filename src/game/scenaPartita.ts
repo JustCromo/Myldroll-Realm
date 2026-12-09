@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { anteprimaArrivo, trovaCasella } from '../engine/mappa.ts';
 import { applicaAzione } from '../engine/partita.ts';
-import type { Azione, EventoGioco, StatoPartita } from '../engine/tipi.ts';
+import type { Azione, EventoGioco, StatoPartita, ZonaReame } from '../engine/tipi.ts';
 import { formatta, testi, testoErrore } from '../i18n/testi.ts';
 import { Bottone } from './bottone.ts';
 import {
@@ -27,6 +27,7 @@ import {
   inTestaPerTitolo,
   passiDelTiro,
   probabilitaReliquia,
+  nelReame,
   reameAttivo,
   sogliaCreatura,
 } from '../engine/flusso.ts';
@@ -41,7 +42,6 @@ import {
   nomePresagio,
   nomeTitolo,
   nomeDrago,
-  nomeDragoBreve,
   descriviEffetti,
   descriviReliquia,
   descrizioneUsabile,
@@ -52,12 +52,14 @@ import {
   testiEvento,
 } from './descrizioni.ts';
 import { scostamentoPedina, type Punto } from './layout.ts';
-import { caricaImmaginiMondo, creaTextureMondo } from './disegnoMappa.ts';
+import { caricaImmaginiMondo, creaTextureMondo, trasformaTextureMondo } from './disegnoMappa.ts';
 import { caricaGrafica, cornice, giocaEffetto, preparaGrafica } from './caricamento.ts';
 import { audio, suonoPerEvento } from './suoni.ts';
 import { chiaveAnimDrago, chiaveDrago, chiaveEffetto, chiavePresagio, chiaveReliquia, chiaveTitolo } from './fogli.ts';
 import type { MappaGenerata } from '../mapgen/index.ts';
 import { Regia } from './regia.ts';
+import { RiquadroInCorso } from './riquadroInCorso.ts';
+import { Suggerimento } from './suggerimento.ts';
 import type { Velocita } from './impostazioni.ts';
 import { bonusCreatura, costoFuga, prezzoPer } from '../engine/flusso.ts';
 import { probabilitaRiuscita } from '../bots/semplice.ts';
@@ -81,6 +83,12 @@ const DISTANZA_PEDINA = 8;
 const ICONE_RIGA = [
   ['oggetto-gloria', 'icona-moneta', 'icona-aggiusto'],
   ['icona-forza', 'icona-fortuna', 'icona-astuzia', 'icona-reliquia'],
+] as const;
+
+/** Spiegazione di ogni icona delle righe qui sopra (chiavi di testi.aiuto.valori). */
+const AIUTO_RIGA = [
+  ['gloria', 'monete', 'aggiusti'],
+  ['forza', 'fortuna', 'astuzia', 'reliquie'],
 ] as const;
 
 const MONDO_X = 4000;
@@ -168,15 +176,17 @@ export class ScenaPartita extends Phaser.Scene {
   private reliquiaDaPrendere: string | null = null;
   private finestraGiocatore: FinestraGiocatore | null = null;
   /** Finestra d'inizio con Presagio e titoli: finché è aperta la partita non parte. */
-  private inizio: { oggetti: Phaser.GameObjects.GameObject[]; bottone: Bottone } | null = null;
+  private inizio: { oggetti: Phaser.GameObjects.GameObject[]; bottone: Bottone; rivedi: boolean } | null = null;
   private cartello: Phaser.GameObjects.GameObject[] = [];
   private strade!: Phaser.GameObjects.Graphics;
   private immaginiCaselle = new Map<string, Phaser.GameObjects.Sprite>();
   /** Anelli dei Santuari accesi, ghiaccio e altri segni dei draghi sulla mappa. */
   private segniDraghi: Phaser.GameObjects.GameObject[] = [];
   private nido!: Phaser.GameObjects.Sprite;
-  private testoInfo!: Phaser.GameObjects.Text;
-  private righeDraghi: string[] = [];
+  /** Solo per provaZoneReame: la mappa prima delle zone. */
+  private pixelOriginali: ImageData | null = null;
+  private riquadro!: RiquadroInCorso;
+  private suggerimento!: Suggerimento;
 
   constructor() {
     super('Partita');
@@ -230,6 +240,7 @@ export class ScenaPartita extends Phaser.Scene {
 
   create(): void {
     this.preparaGrafica();
+    this.suggerimento = new Suggerimento(this, LARGHEZZA, ALTEZZA);
     this.posizioni = new Map(Object.values(this.regia.stato.mappa.caselle).map((c) => [c.id, { x: MONDO_X + c.x, y: c.y }]));
     this.disegnaMappa();
     this.creaTelecamera();
@@ -251,6 +262,9 @@ export class ScenaPartita extends Phaser.Scene {
     const mappa = this.regia.stato.mappa;
     // Terreno, acqua, sentieri, decorazioni e strutture in un'unica immagine.
     const disegno = creaTextureMondo(this, this.generata, 'mondo');
+    // Partita ripresa dopo il Reame: le zone sono già trasformate.
+    const reame = this.regia.stato.reame;
+    if (reame) trasformaTextureMondo(this, 'mondo', reame.zone, reame.drago, this.regia.stato.seme);
     this.add.image(MONDO_X, 0, 'mondo').setOrigin(0, 0);
     // Nido del drago al centro della mappa: si accende quando c'è un drago.
     this.nido = this.add.sprite(MONDO_X + disegno.nido.x, disegno.nido.y, 'struttura-nido').setDepth(1);
@@ -260,23 +274,13 @@ export class ScenaPartita extends Phaser.Scene {
 
     for (const casella of Object.values(mappa.caselle)) {
       const { x, y } = this.pos(casella.id);
-      this.immaginiCaselle.set(casella.id, this.add.sprite(x, y, 'casella-normale').setDepth(2));
+      const sprite = this.add.sprite(x, y, 'casella-normale').setDepth(2);
+      this.immaginiCaselle.set(casella.id, sprite);
+      this.suggerimento.aggiungi(sprite, () => this.spiegaCasella(casella.id));
     }
     this.aggiornaCaselle();
-    // Presagio, titoli in palio e draghi: riquadro fisso in basso a sinistra sopra la mappa. Un clic apre la scheda.
-    this.testoInfo = this.add
-      .text(10, ALTEZZA - 10, '', {
-        ...stile(12),
-        backgroundColor: PALETTE.crema,
-        padding: { x: 8, y: 5 },
-        lineSpacing: 2,
-        wordWrap: { width: 330 },
-      })
-      .setOrigin(0, 1)
-      .setDepth(8)
-      .setAlpha(0.92)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerup', () => this.apriFinestra(this.indicePerFinestra(), 'scheda'));
+    // Draghi con la loro sfida, Reame, Presagio, titoli: riquadro fisso in alto a sinistra sopra la mappa.
+    this.riquadro = new RiquadroInCorso(this, this.suggerimento);
   }
 
   /**
@@ -328,6 +332,9 @@ export class ScenaPartita extends Phaser.Scene {
       suoni.testo = etichettaSuoni();
     }, { altezza: 28, dimensioneTesto: 13 });
     suoni.contenitore.setDepth(9);
+    const aiuto = new Bottone(this, 314, 24, 34, testi.aiuto.bottone, () => this.mostraInizio(true), { altezza: 28, dimensioneTesto: 16 });
+    aiuto.contenitore.setDepth(9);
+    this.suggerimento.aggiungi(aiuto.contenitore.list[0]!, () => testi.aiuto.suggerimentoBottone);
   }
 
   private cambiaZoom(verso: number): void {
@@ -368,6 +375,19 @@ export class ScenaPartita extends Phaser.Scene {
     }
   }
 
+  /** Cosa fa una casella (per il suggerimento sulla mappa). */
+  private spiegaCasella(id: string): string | null {
+    if (this.trascinamento?.attivo) return null;
+    const stato = this.regia.stato;
+    const casella = stato.mappa.caselle[id];
+    if (!casella) return null;
+    const coperta = reameAttivo(stato)?.tipo === 'ombra' && nelReame(stato, id) && !stato.reame!.scoperte.includes(id);
+    if (coperta) return testi.aiuto.coperta;
+    const righe = [testi.aiuto.caselle[casella.tipo]];
+    if (nelReame(stato, id) && stato.reame) righe.push(formatta(testi.aiuto.zonaReame, { testo: descriviReame(stato.reame.drago) }));
+    return righe.join('\n');
+  }
+
   /** Aspetto di ogni casella secondo il tipo attuale (il Reame può cambiarlo, l'Ombra le copre). */
   private aggiornaCaselle(): void {
     const stato = this.regia.stato;
@@ -375,7 +395,7 @@ export class ScenaPartita extends Phaser.Scene {
     const accesi = new Set(draghiPresenti(stato).flatMap((d) => d.santuari));
     for (const [id, immagine] of this.immaginiCaselle) {
       const casella = stato.mappa.caselle[id]!;
-      const coperta = ombra && !stato.reame!.scoperte.includes(id);
+      const coperta = ombra && nelReame(stato, id) && !stato.reame!.scoperte.includes(id);
       const tipo = coperta ? 'normale' : casella.tipo;
       const acceso = tipo === 'santuario' && accesi.has(id);
       const animazione = tipo === 'portale' ? chiaveEffetto('portale') : acceso ? chiaveEffetto('santuario_acceso') : null;
@@ -386,7 +406,8 @@ export class ScenaPartita extends Phaser.Scene {
         immagine.setTexture(`casella-${(CASELLE_DISEGNATE as readonly string[]).includes(tipo) ? tipo : 'normale'}`);
       }
       immagine.setScale(tipo === 'via' ? SCALA_CASELLA + 1 : SCALA_CASELLA);
-      if (coperta) immagine.setTint(numero(PALETTE.rovine));
+      if (coperta && this.textures.exists('reame-ombra')) immagine.stop().setTexture('reame-ombra');
+      else if (coperta) immagine.setTint(numero(PALETTE.rovine));
       else immagine.clearTint();
     }
   }
@@ -437,55 +458,37 @@ export class ScenaPartita extends Phaser.Scene {
       const { x, y } = this.pos(id);
       this.segniDraghi.push(this.add.image(x, y, chiaveEffetto('ghiaccio')).setDepth(2.5));
     }
-    if (reame?.tipo === 'brace') {
-      for (const c of Object.values(stato.mappa.caselle)) {
-        if (c.tipo !== 'sfortuna') continue;
-        const { x, y } = this.pos(c.id);
-        const brace = this.add.image(x, y, chiaveEffetto('brace')).setDepth(2.5);
-        this.tweens.add({ targets: brace, alpha: 0.6, duration: 600, yoyo: true, repeat: -1 });
-        this.segniDraghi.push(brace);
-      }
+    // Segno sopra le caselle delle zone che il Reame cambia davvero.
+    const segno = (id: string, chiave: string, pulsa = false) => {
+      if (!this.textures.exists(chiave)) return;
+      const { x, y } = this.pos(id);
+      const s = this.add.image(x, y, chiave).setDepth(2.5);
+      if (pulsa) this.tweens.add({ targets: s, alpha: 0.6, duration: 600, yoyo: true, repeat: -1 });
+      this.segniDraghi.push(s);
+    };
+    for (const c of Object.values(stato.mappa.caselle)) {
+      if (!nelReame(stato, c.id)) continue;
+      if (reame?.tipo === 'brace' && c.tipo === 'sfortuna') segno(c.id, chiaveEffetto('brace'), true);
+      if (reame?.tipo === 'rigoglio' && c.tipo === 'fortuna') segno(c.id, 'reame-rigoglio');
+      if (reame?.tipo === 'oro' && (c.tipo === 'fortuna' || c.tipo === 'negozio' || c.tipo === 'leva')) segno(c.id, 'reame-oro', true);
     }
+    for (const id of stato.reame?.bivi ?? []) segno(id, 'reame-marea');
+    for (const { da } of stato.reame?.chiuse ?? []) segno(da, 'reame-frana');
     if (reame?.tipo === 'vento' && this.anims.exists(chiaveEffetto('vento'))) {
-      const caselle = Object.values(stato.mappa.caselle);
-      for (let i = 3; i < caselle.length; i += 9) {
-        const { x, y } = this.pos(caselle[i]!.id);
-        const vento = this.add.sprite(x + 14, y - 16, chiaveEffetto('vento')).setDepth(4).setAlpha(0.8);
-        vento.play({ key: chiaveEffetto('vento'), startFrame: i % 4 });
-        this.segniDraghi.push(vento);
+      for (const [i, z] of (stato.reame?.zone ?? []).entries()) {
+        for (const [dx, dy] of [[-40, -30], [30, 10], [-10, 45]] as const) {
+          const vento = this.add.sprite(MONDO_X + z.x + dx, z.y + dy, chiaveEffetto('vento')).setScale(2).setDepth(4).setAlpha(0.8);
+          vento.play({ key: chiaveEffetto('vento'), startFrame: (i + dx) & 3 });
+          this.segniDraghi.push(vento);
+        }
       }
     }
-    const breve = nomeDragoBreve;
-    const nomi = comparsi.map((d) => {
-      const n = turniRimasti(stato, d);
-      return `${breve(d.id)} (${n <= 1 ? testi.drago.restaUno : formatta(testi.drago.resta, { n })})`;
-    });
-    const righe = [`${testi.drago.attivi}: ${nomi.length > 0 ? nomi.join(', ') : testi.drago.nessuno}`];
-    if (stato.reame) righe.push(`${testi.drago.reame}: ${breve(stato.reame.drago)}`);
-    const prossimo = stato.draghi.find((d) => !d.comparso && d.turno <= stato.turniTotali);
-    if (prossimo) righe.push(formatta(testi.drago.prossimo, { turno: prossimo.turno }));
-    this.righeDraghi = righe;
     this.aggiornaInfo();
   }
 
   /** Presagio, titoli (con chi è in testa) e draghi nel riquadro in alto a sinistra. */
   private aggiornaInfo(): void {
-    const stato = this.regia.stato;
-    const righe: string[] = [];
-    const presagio = definizionePresagio(stato);
-    if (presagio) righe.push(formatta(testi.info.presagio, { nome: nomePresagio(presagio.id) }));
-    if (stato.titoli.length > 0) {
-      const elenco = stato.titoli.map((id) => {
-        const testa = inTestaPerTitolo(stato, id);
-        return formatta(testi.info.inTesta, {
-          nome: nomeTitolo(id),
-          nomi: testa.giocatori.length === 0 ? testi.info.nessuno : testa.giocatori.map((g) => g.nome).join(', '),
-        });
-      });
-      righe.push(formatta(testi.info.titoli, { elenco: elenco.join(' · ') }));
-    }
-    righe.push(...this.righeDraghi);
-    this.testoInfo.setText(righe.join('\n'));
+    this.riquadro.aggiorna(this.regia.stato, this.avatarGiocatori);
   }
 
   /** Per chi aprire scheda e zaino dai bottoni: l'umano di turno, altrimenti il primo umano. */
@@ -525,60 +528,83 @@ export class ScenaPartita extends Phaser.Scene {
   }
 
   /** Finestra d'inizio: il Presagio della partita e i titoli in palio. */
-  private mostraInizio(): void {
+  /**
+   * Finestra con le regole in breve, il Presagio e i titoli. A inizio partita la partita aspetta
+   * che si chiuda; col bottone "?" si riapre quando si vuole (`rivedi`).
+   */
+  private mostraInizio(rivedi = false): void {
+    if (this.inizio) return;
     const stato = this.regia.stato;
     const presagio = definizionePresagio(stato);
-    if (!presagio && stato.titoli.length === 0) {
-      this.avanza();
-      return;
-    }
     const cx = LARGHEZZA_MAPPA / 2;
     const cy = ALTEZZA / 2;
+    const larghezza = 700;
+    const sinistra = cx - larghezza / 2 + 34;
     const oggetti: Phaser.GameObjects.GameObject[] = [];
-    const velo = this.add.rectangle(0, 0, LARGHEZZA, ALTEZZA, COLORE_BORDO, 0.3).setOrigin(0, 0).setDepth(55).setInteractive();
-    const fondo = cornice(this, cx, cy, 620, 440).setDepth(56);
+    const velo = this.add.rectangle(0, 0, LARGHEZZA, ALTEZZA, COLORE_BORDO, 0.35).setOrigin(0, 0).setDepth(55).setInteractive();
+    const fondo = cornice(this, cx, cy, larghezza, 600).setDepth(56);
     oggetti.push(velo, fondo);
-    const testo = (x: number, y: number, t: string, dimensione: number, colore = COLORE_TESTO) => {
-      const o = this.add.text(x, y, t, { ...stile(dimensione, colore), align: 'center', wordWrap: { width: 560 } }).setOrigin(0.5, 0).setDepth(57);
+    const testo = (x: number, y: number, t: string, dimensione: number, colore = COLORE_TESTO, centrato = true) => {
+      const o = this.add
+        .text(x, y, t, { ...stile(dimensione, colore), align: centrato ? 'center' : 'left', wordWrap: { width: larghezza - 100 } })
+        .setOrigin(centrato ? 0.5 : 0, 0)
+        .setDepth(57);
       oggetti.push(o);
       return o;
     };
-    const aggiungi = (o: Phaser.GameObjects.Image) => {
-      oggetti.push(o.setDepth(57));
-      return o;
+    const icona = (x: number, y: number, chiave: string, scala = 1) => {
+      if (this.textures.exists(chiave)) oggetti.push(this.add.image(x, y, chiave).setScale(scala).setDepth(57));
     };
-    let y = cy - 200;
-    testo(cx, y, testi.inizio.titolo, 28).setFontStyle('bold');
-    y += 52;
+    let y = cy - 280;
+    testo(cx, y, rivedi ? testi.aiuto.comeSiGioca : testi.inizio.titolo, 26).setFontStyle('bold');
+    y += 46;
+    // Le regole in quattro righe, ognuna con la sua icona.
+    if (!rivedi) {
+      testo(sinistra, y, testi.aiuto.comeSiGioca, 13, COLORE_TESTO_SPENTO, false).setFontStyle('bold');
+      y += 22;
+    }
+    const icone = ['oggetto-gloria', 'icona-d12', 'casella-creatura', 'icona-moneta'];
+    testi.aiuto.regole.forEach((regola, i) => {
+      icona(sinistra + 10, y + 10, icone[i]!, 1.25);
+      const t = testo(sinistra + 30, y, formatta(regola, { turni: stato.turniTotali }), 15, COLORE_TESTO, false);
+      y += t.height + 10;
+    });
+    y += 6;
+    oggetti.push(this.add.rectangle(cx, y, larghezza - 68, 2, COLORE_BORDO, 0.3).setDepth(57));
+    y += 14;
     if (presagio) {
       testo(cx, y, testi.inizio.presagio, 13, COLORE_TESTO_SPENTO);
-      const nome = testo(cx, y + 20, nomePresagio(presagio.id), 22, PALETTE.rovine).setFontStyle('bold');
-      if (this.textures.exists(chiavePresagio(presagio.id))) {
-        aggiungi(this.add.image(cx - nome.width / 2 - 22, y + 20 + nome.height / 2, chiavePresagio(presagio.id)).setScale(2));
-      }
-      y += 52 + testo(cx, y + 52, descriviPresagio(presagio.id), 15).height + 16;
+      const nome = testo(cx, y + 18, nomePresagio(presagio.id), 20, PALETTE.rovine).setFontStyle('bold');
+      icona(cx - nome.width / 2 - 20, y + 18 + nome.height / 2, chiavePresagio(presagio.id), 2);
+      y += 48 + testo(cx, y + 46, descriviPresagio(presagio.id), 14).height + 14;
     }
     if (stato.titoli.length > 0) {
       testo(cx, y, formatta(testi.inizio.titoli, { gloria: stato.contenuti.regole.titoli.gloria }), 13, COLORE_TESTO_SPENTO);
-      y += 24;
+      y += 22;
       for (const id of stato.titoli) {
-        const riga = testo(cx, y, `${nomeTitolo(id)}: ${descriviTitolo(id)}`, 16);
-        if (this.textures.exists(chiaveTitolo(id))) aggiungi(this.add.image(cx - riga.width / 2 - 14, y + riga.height / 2, chiaveTitolo(id)));
-        y += 26;
+        const riga = testo(cx, y, `${nomeTitolo(id)}: ${descriviTitolo(id)}`, 15);
+        icona(cx - riga.width / 2 - 14, y + riga.height / 2, chiaveTitolo(id));
+        y += 24;
       }
     }
-    const bottone = new Bottone(this, cx, cy + 170, 200, testi.inizio.via, () => this.chiudiInizio(), { altezza: 40 });
+    // La finestra è alta quanto il contenuto; il bottone subito sotto.
+    const alto = cy - 300;
+    const basso = y + 84;
+    fondo.setSize(larghezza / 2, (basso - alto) / 2).setY((alto + basso) / 2);
+    const bottone = new Bottone(this, cx, y + 30, 200, rivedi ? testi.aiuto.chiudi : testi.inizio.via, () => this.chiudiInizio(), { altezza: 40 });
     bottone.contenitore.setDepth(57);
-    testo(cx, cy + 196, testi.inizio.aiuto, 12, COLORE_TESTO_SPENTO);
-    this.inizio = { oggetti, bottone };
+    testo(cx, y + 54, rivedi ? '' : testi.inizio.aiuto, 12, COLORE_TESTO_SPENTO);
+    if (rivedi) velo.on('pointerup', () => this.chiudiInizio());
+    this.inizio = { oggetti, bottone, rivedi };
   }
 
   private chiudiInizio(): void {
     if (!this.inizio) return;
     for (const o of this.inizio.oggetti) o.destroy();
     this.inizio.bottone.distruggi();
+    const rivedi = this.inizio.rivedi;
     this.inizio = null;
-    this.avanza();
+    if (!rivedi) this.avanza();
   }
 
   /** Scorciatoie: tratteggiate e chiare se chiuse, piene se aperte. */
@@ -646,7 +672,11 @@ export class ScenaPartita extends Phaser.Scene {
           const x = PANNELLO_X + 64 + k * 62;
           const yy = y + 25 + r * 18;
           this.add.image(x, yy, icona);
-          valori.push(this.add.text(x + 11, yy, '', stile(13)).setOrigin(0, 0.5));
+          const valore = this.add.text(x + 11, yy, '', stile(13)).setOrigin(0, 0.5);
+          valori.push(valore);
+          // Passando col mouse su icona o numero si legge cosa sono.
+          const zona = this.add.zone(x + 18, yy, 46, 18);
+          this.suggerimento.aggiungi(zona, () => formatta(testi.aiuto.valori[AIUTO_RIGA[r]![k]!], { max: this.regia.stato.contenuti.regole.reliquie.massimo }));
         });
       }
       this.valoriGiocatori.push(valori);
@@ -701,6 +731,7 @@ export class ScenaPartita extends Phaser.Scene {
       if ((CASELLE_DISEGNATE as readonly string[]).includes(tipo)) this.add.image(x, y, `casella-${tipo}`);
       else this.add.circle(x, y, 7, COLORI_CASELLA[tipo]).setStrokeStyle(2, COLORE_BORDO);
       this.add.text(x + 12, y, testi.caselle[tipo], stile(12)).setOrigin(0, 0.5);
+      this.suggerimento.aggiungi(this.add.zone(x + 36, y, 86, 20), () => testi.aiuto.caselle[tipo]);
     });
   }
 
@@ -713,14 +744,6 @@ export class ScenaPartita extends Phaser.Scene {
     stato.giocatori.forEach((g, i) => {
       let nome = g.tipo === 'bot' ? `${g.nome} (${testi.partita.segnaBot})` : g.nome;
       if (g.turniDaSaltare > 0) nome += ` · ${testi.partita.saltaTurnoSegno}`;
-      for (const sf of g.sfide) {
-        const segno = sf.esito === 'riuscita' ? ' ✓' : sf.esito === 'fallita' ? ' ✗' : '';
-        nome += ` · ${formatta(testi.drago.sfidaInCorso, {
-          drago: nomeDragoBreve(sf.drago),
-          fatti: sf.tiri.length,
-          totale: stato.contenuti.regole.draghi.turniPermanenza,
-        })}${segno}`;
-      }
       this.righeGiocatori[i]!.setText(nome);
       const numeri = [g.gloria, g.monete, g.aggiusti, g.forza, g.fortuna, g.astuzia, g.reliquie.length];
       this.valoriGiocatori[i]!.forEach((t, k) => t.setText(String(numeri[k])));
@@ -1373,7 +1396,8 @@ export class ScenaPartita extends Phaser.Scene {
       this.tweens.killTweensOf(x);
       x.destroy();
     }
-    const cx = LARGHEZZA_MAPPA / 2;
+    // A destra del riquadro "In corso", così non copre né quello né i bottoni in alto.
+    const cx = (340 + LARGHEZZA_MAPPA) / 2;
     const scritta = this.add
       .text(cx, 26, testo, { ...stile(20, colore), fontStyle: 'bold', stroke: PALETTE.contorno, strokeThickness: 5, align: 'center' })
       .setOrigin(0.5, 0)
@@ -1706,11 +1730,13 @@ export class ScenaPartita extends Phaser.Scene {
           await this.attesa(900);
           break;
         case 'trasformazione':
+          this.mostraCartello(formatta(testi.drago.trasforma, { testo: descriviReame(evento.drago) }), coloreDrago(evento.drago));
+          await this.animaZone(evento.drago, evento.zone);
           this.aggiornaCaselle();
           this.disegnaStrade();
           this.disegnaDraghi();
-          this.mostraCartello(formatta(testi.drago.trasforma, { testo: descriviReame(evento.drago) }), coloreDrago(evento.drago));
-          await this.attesa(2200);
+          await this.attesa(1600);
+          this.segui();
           break;
         case 'sfidaTiro':
         case 'sfidaRiuscita':
@@ -1728,6 +1754,48 @@ export class ScenaPartita extends Phaser.Scene {
       }
     }
     this.aggiornaPannello();
+  }
+
+  /** Solo per i mockup: nasconde la UI e mostra la mappa a tutto schermo. */
+  soloMappa(): void {
+    this.cameras.main.setVisible(false);
+    this.camMappa.setViewport(0, 0, LARGHEZZA, ALTEZZA);
+  }
+
+  /** Solo per la prova nel browser: ridisegna la mappa con le zone del Reame di `drago` (3 zone fisse) a vista intera. */
+  provaZoneReame(drago: string): void {
+    const texture = this.textures.get('mondo') as Phaser.Textures.CanvasTexture;
+    this.pixelOriginali ??= texture.getContext().getImageData(0, 0, texture.width, texture.height);
+    texture.getContext().putImageData(this.pixelOriginali, 0, 0);
+    const caselle = Object.values(this.regia.stato.mappa.caselle);
+    const { raggio } = this.regia.stato.contenuti.regole.draghi.zoneReame;
+    const zone = [0.2, 0.5, 0.8].map((f) => {
+      const c = caselle[Math.floor(caselle.length * f)]!;
+      return { x: c.x, y: c.y, raggio };
+    });
+    trasformaTextureMondo(this, 'mondo', zone, drago, this.regia.stato.seme);
+    this.camMappa.stopFollow();
+    this.camMappa.setZoom(1).centerOn(MONDO_X + zone[1]!.x, zone[1]!.y);
+  }
+
+  /** Il Reame si allarga: vista intera, cerchi che crescono dalle zone, poi la mappa cambia lì dentro. */
+  private async animaZone(drago: string, zone: readonly ZonaReame[]): Promise<void> {
+    const cam = this.camMappa;
+    cam.stopFollow();
+    this.seguita = -1;
+    const { larghezza, altezza } = this.generata.mondo;
+    cam.zoomTo(this.zoomPossibili[0]!, 400 * this.ritmo);
+    cam.pan(MONDO_X + larghezza / 2, altezza / 2, 400 * this.ritmo);
+    await this.attesa(450);
+    const colore = numero(coloreDrago(drago));
+    const anelli = zone.map((z) =>
+      this.add.circle(MONDO_X + z.x, z.y, 4, colore, 0.35).setStrokeStyle(4, colore).setDepth(6),
+    );
+    await this.tween({ targets: anelli, radius: zone[0]?.raggio ?? 0, duration: 900, ease: 'Quad.easeOut' });
+    trasformaTextureMondo(this, 'mondo', zone, drago, this.regia.stato.seme);
+    this.cameras.main.flash(250, 255, 248, 232);
+    await this.tween({ targets: anelli, alpha: 0, duration: 500 });
+    for (const a of anelli) a.destroy();
   }
 
   /** Scritta che sale sopra la pedina e sparisce (es. "Monete +4"). */

@@ -63,6 +63,8 @@ if (import.meta.env.DEV) {
       scenaAttiva: () => gioco?.scene.getScenes(true)[0]?.scene.key ?? null,
       sceltaAvatar: () => (gioco?.scene.getScene('SceltaAvatar') as ScenaSceltaAvatar | null)?.statoScelta ?? null,
       stato: () => (gioco?.scene.getScene('Partita') as ScenaPartita | null)?.copiaStato ?? null,
+      provaZoneReame: (drago: string) => (gioco?.scene.getScene('Partita') as ScenaPartita | null)?.provaZoneReame(drago),
+      soloMappa: () => (gioco?.scene.getScene('Partita') as ScenaPartita | null)?.soloMappa(),
       prontaPerUmano: () => (gioco?.scene.getScene('Partita') as ScenaPartita | null)?.prontaPerUmano ?? false,
     },
   });

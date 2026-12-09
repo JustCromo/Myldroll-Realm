@@ -583,10 +583,19 @@
     "aiuto": "Clic, Spazio o Invio per iniziare"
   },
   "info": {
+    "titolo": "In corso",
     "presagio": "Presagio: {nome}",
     "titoli": "Titoli: {elenco}",
     "inTesta": "{nome} ({nomi})",
-    "nessuno": "nessuno"
+    "nessuno": "nessuno",
+    "titoloRiga": "{nome}: {nomi}",
+    "drago": "{nome} · ancora {n} turni",
+    "dragoUltimo": "{nome} · ultimo turno",
+    "reame": "Reame: {nome}",
+    "prossimo": "Prossimo drago al turno {turno}",
+    "nessunDrago": "Nessun drago in arrivo",
+    "riduci": "−",
+    "espandi": "+"
   },
   "battaglia": {
     "titolo": "{nome} contro {creatura}",
@@ -639,5 +648,43 @@
     "preparazione": "Preparazione della mappa…",
     "indietro": "Indietro",
     "aiuto": "Si sceglie a turno, nell'ordine dei posti. Un avatar già preso non si può scegliere."
+  },
+  "aiuto": {
+    "valori": {
+      "gloria": "Gloria: vince chi ne ha di più a fine partita.",
+      "monete": "Monete: si spendono nei Negozi, sui Portali e per scappare dalle creature.",
+      "aggiusti": "Aggiusti: dopo il tiro puoi correggerlo di ±1 per ogni aggiusto. Si ricaricano passando dal Via.",
+      "forza": "Forza: si somma al tiro contro le creature.",
+      "fortuna": "Fortuna: si somma ai tiri sulle caselle Fortuna e Sfortuna.",
+      "astuzia": "Astuzia: quanti aggiusti hai a ogni giro.",
+      "reliquie": "Reliquie: bonus permanenti, si trovano battendo creature e coi draghi. Al massimo {max}."
+    },
+    "caselle": {
+      "normale": "Normale: non succede nulla.",
+      "fortuna": "Fortuna: tiri il d12 (più la Fortuna) e prendi un premio. Più alto, meglio è.",
+      "sfortuna": "Sfortuna: tiri il d12 (più la Fortuna) e subisci una penalità. Più alto, più leggera.",
+      "evento": "Evento: una piccola storia con due scelte, una sicura e una rischiosa.",
+      "creatura": "Creatura: combatti (d12 + Forza contro la sua soglia) o paga per scappare. Vincendo prendi Gloria e a volte una reliquia.",
+      "negozio": "Negozio: ti fermi passando, se hai Monete e posto. Compri oggetti e poi riparti.",
+      "bivio": "Bivio: scegli tu quale strada prendere.",
+      "leva": "Leva: apre una scorciatoia per tutti e dà qualche Moneta.",
+      "portale": "Portale: puoi pagare per saltare in un'altra parte della mappa.",
+      "santuario": "Santuario: quando c'è un drago, fermati su uno dei suoi Santuari accesi per avere anche una sua reliquia.",
+      "via": "Via: passando prendi Monete e ricarichi gli aggiusti."
+    },
+    "comeSiGioca": "Come si gioca",
+    "regole": [
+      "Vince chi ha più Gloria dopo {turni} turni.",
+      "Al tuo turno tira il dado e avanza: ogni casella fa qualcosa. Passa col mouse su caselle e icone per sapere cosa.",
+      "Batti le creature, completa le sfide dei draghi e conquista i titoli per guadagnare Gloria.",
+      "Con le Monete compri oggetti nei Negozi. Forza, Fortuna e Astuzia ti aiutano nei tiri."
+    ],
+    "bottone": "?",
+    "suggerimentoBottone": "Come si gioca",
+    "sfidaDrago": "Sfida per tutti, conta ogni tiro di movimento: {testo}",
+    "premioDrago": "Premio: +{gloria} Gloria e +1 {statistica}. Sul suo Santuario anche una reliquia.",
+    "zonaReame": "Zona del Reame: {testo}",
+    "coperta": "Casella coperta dall'Ombra: scopri cosa è solo arrivandoci.",
+    "chiudi": "Chiudi"
   }
 }

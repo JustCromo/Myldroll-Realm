@@ -33,6 +33,8 @@ import { AVATAR, CASELLE_DISEGNATE, urlAvatar, urlCasella, urlIcona, urlOggetto,
 
 /** Icone dell'interfaccia (assets/ui), oltre a d12 e moneta. */
 export const ICONE_UI = ['d12', 'moneta', 'forza', 'fortuna', 'astuzia', 'aggiusto', 'reliquia', 'zaino', 'scheda', 'presagio', 'titolo'] as const;
+/** Segni del Drago del Reame sulle caselle (assets/reame). */
+export const SEGNI_REAME = ['marea', 'frana', 'rigoglio', 'oro', 'ombra'] as const;
 /** Cornici 9-slice (assets/ui), angoli di 5 px. */
 export const CORNICI = ['cornice_pannello', 'bottone_normale', 'bottone_sopra', 'bottone_spento'] as const;
 export const ANGOLO_CORNICE = 5;
@@ -69,6 +71,7 @@ export function caricaGrafica(scena: Phaser.Scene, contenuti: Contenuti): void {
   for (const p of contenuti.presagi) immagine(scena, chiavePresagio(p.id), urlPacchetto('presagi', p.id));
   for (const t of contenuti.titoli) immagine(scena, chiaveTitolo(t.id), urlPacchetto('titoli', t.id));
   for (const a of AREE) immagine(scena, `arena-${a}`, urlPacchetto('arena', a));
+  for (const r of SEGNI_REAME) immagine(scena, `reame-${r}`, urlPacchetto('reame', r));
   for (const c of contenuti.creature) {
     foglio(scena, chiaveCreatura(c.id), urlPacchetto('creature', c.id), f.creature.frameWidth, f.creature.frameHeight);
   }
@@ -83,7 +86,7 @@ export function caricaGrafica(scena: Phaser.Scene, contenuti: Contenuti): void {
 export function preparaGrafica(scena: Phaser.Scene, contenuti: Contenuti): void {
   const f = datiFogli(contenuti);
   for (const chiave of scena.textures.getTextureKeys()) {
-    if (/^(avatar|casella|icona|oggetto|struttura|reliquia|presagio|titolo|arena|creatura|drago|effetto)-/.test(chiave)) {
+    if (/^(avatar|casella|icona|oggetto|struttura|reliquia|presagio|titolo|arena|creatura|drago|effetto|reame)-/.test(chiave)) {
       scena.textures.get(chiave).setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
   }

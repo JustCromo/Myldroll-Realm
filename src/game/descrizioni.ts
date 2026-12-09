@@ -52,7 +52,8 @@ export function descriviReliquia(e: EffettoReliquia): string {
 }
 
 /** Testo della sfida di un drago, es. "Nei prossimi 3 tiri: somma almeno 22". */
-export function descriviSfida(s: SfidaDrago, tiri: number): string {
+/** Testo della sfida; `breve` = senza la frase sui turni (es. "somma almeno 22"). */
+export function descriviSfida(s: SfidaDrago, tiri: number, breve = false): string {
   const t = testi.sfide;
   const condizione = (c: CondizioneTiro) =>
     'parita' in c
@@ -80,7 +81,7 @@ export function descriviSfida(s: SfidaDrago, tiri: number): string {
           : formatta(t.almenoVolte, { volte: s.volte, condizione: condizione(s) });
       break;
   }
-  return formatta(t.prefisso, { tiri, testo });
+  return breve ? testo.charAt(0).toUpperCase() + testo.slice(1) : formatta(t.prefisso, { tiri, testo });
 }
 
 export function nomeDrago(id: string): string {

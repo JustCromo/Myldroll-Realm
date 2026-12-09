@@ -226,6 +226,8 @@ const SchemaRegole = z
         santuari: z.object({ min: Intero(1, 20), max: Intero(1, 20) }).strict(),
         turniPermanenza: Intero(1, 10),
         gloriaSfida: Intero(0, 20),
+        /** Zone trasformate dal Drago del Reame: quante e quanto grandi (raggio in pixel della mappa). */
+        zoneReame: z.object({ numero: Intero(1, 8), raggio: Intero(20, 600) }).strict(),
       })
       .strict()
       .refine((d) => d.comparsa.length >= d.perPartita, { message: 'serve un turno di comparsa per ogni drago' })

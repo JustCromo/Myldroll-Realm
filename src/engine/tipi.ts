@@ -265,6 +265,7 @@ export interface Regole {
     /** Turni in cui il drago resta sulla mappa: la sfida vale sui tiri di questi turni. */
     turniPermanenza: number;
     gloriaSfida: number;
+    zoneReame: { numero: number; raggio: number };
   };
   /** Titoli bonus: quanti per partita e quanta Gloria danno a fine partita. */
   titoli: { perPartita: number; gloria: number };
@@ -383,8 +384,19 @@ export interface DragoInPartita {
 }
 
 /** Cambiamenti della mappa fatti dal Drago del Reame. */
+/** Zona circolare della mappa trasformata dal Drago del Reame (coordinate della mappa). */
+export interface ZonaReame {
+  x: number;
+  y: number;
+  raggio: number;
+}
+
 export interface StatoReame {
   drago: string;
+  /** Zone trasformate: gli effetti del Reame valgono solo qui. */
+  zone: ZonaReame[];
+  /** Caselle dentro le zone. */
+  caselle: string[];
   /** Bivi che si chiudono nei turni pari (Marea). */
   bivi: string[];
   /** Caselle ghiacciate (Gelo). */
@@ -499,6 +511,7 @@ export type EventoGioco =
   | {
       tipo: 'trasformazione';
       drago: string;
+      zone: ZonaReame[];
       /** Caselle che hanno cambiato tipo. */
       caselle: { id: string; tipo: TipoCasella }[];
       ghiaccio: string[];

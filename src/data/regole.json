@@ -39,7 +39,11 @@
       "max": 4
     },
     "turniPermanenza": 3,
-    "gloriaSfida": 5
+    "gloriaSfida": 5,
+    "zoneReame": {
+      "numero": 3,
+      "raggio": 150
+    }
   },
   "titoli": {
     "perPartita": 2,
