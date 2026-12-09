@@ -5,6 +5,7 @@ import { COLORE_SFONDO } from './game/colori.ts';
 import { creaModulo } from './game/modulo.ts';
 import { ALTEZZA, LARGHEZZA, ScenaPartita, type DatiScenaPartita } from './game/scenaPartita.ts';
 import { ScenaFine } from './game/scenaFine.ts';
+import { ScenaSceltaAvatar, type DatiSceltaAvatar } from './game/scenaSceltaAvatar.ts';
 
 const contenuti = contenutiDelGioco();
 const contenitoreModulo = document.querySelector<HTMLElement>('#impostazioni')!;
@@ -19,16 +20,24 @@ function mostraModulo(): void {
 }
 
 const modulo = creaModulo((impostazioni) => {
-  // La mappa nasce dallo stesso seme della partita: stesso seme, stessa mappa e stessa partita.
-  const { mappa, generata } = mappaGenerata(impostazioni.seme);
-  const stato = nuovaPartita(
-    { mappa, contenuti, giocatori: impostazioni.giocatori, turniTotali: impostazioni.turniTotali },
-    impostazioni.seme,
-  );
   contenitoreModulo.hidden = true;
   contenitoreGioco.hidden = false;
 
-  const dati: DatiScenaPartita = { stato, generata, nuovaPartita: mostraModulo, velocita: impostazioni.velocita };
+  // Prima gli avatar, a turno; poi la partita.
+  const scelta: DatiSceltaAvatar = {
+    contenuti,
+    giocatori: impostazioni.giocatori,
+    seme: impostazioni.seme,
+    indietro: mostraModulo,
+    alFine: (avatar) => {
+      // La mappa nasce dallo stesso seme della partita: stesso seme, stessa mappa e stessa partita.
+      const { mappa, generata } = mappaGenerata(impostazioni.seme);
+      const giocatori = impostazioni.giocatori.map((g, i) => ({ ...g, avatar: avatar[i]! }));
+      const stato = nuovaPartita({ mappa, contenuti, giocatori, turniTotali: impostazioni.turniTotali }, impostazioni.seme);
+      const dati: DatiScenaPartita = { stato, generata, nuovaPartita: mostraModulo, velocita: impostazioni.velocita };
+      return dati;
+    },
+  };
   gioco = new Phaser.Game({
     type: Phaser.AUTO,
     parent: contenitoreGioco,
@@ -40,7 +49,8 @@ const modulo = creaModulo((impostazioni) => {
     roundPixels: true,
     scene: [],
   });
-  gioco.scene.add('Partita', ScenaPartita, true, dati);
+  gioco.scene.add('SceltaAvatar', ScenaSceltaAvatar, true, scelta);
+  gioco.scene.add('Partita', ScenaPartita, false);
   gioco.scene.add('Fine', ScenaFine, false);
 });
 contenitoreModulo.append(modulo);
@@ -51,6 +61,7 @@ if (import.meta.env.DEV) {
   Object.assign(window, {
     __myldroll: {
       scenaAttiva: () => gioco?.scene.getScenes(true)[0]?.scene.key ?? null,
+      sceltaAvatar: () => (gioco?.scene.getScene('SceltaAvatar') as ScenaSceltaAvatar | null)?.statoScelta ?? null,
       stato: () => (gioco?.scene.getScene('Partita') as ScenaPartita | null)?.copiaStato ?? null,
       prontaPerUmano: () => (gioco?.scene.getScene('Partita') as ScenaPartita | null)?.prontaPerUmano ?? false,
     },

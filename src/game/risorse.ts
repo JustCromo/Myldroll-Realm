@@ -1,5 +1,6 @@
 import datiAvatar from '../assets/avatars/avatars.json' with { type: 'json' };
 import { caricaAvatar, type DatiAvatar } from './avatar.ts';
+import { nomeFile } from './fogli.ts';
 
 /**
  * Indirizzi delle immagini, preparati da Vite al momento della build
@@ -22,14 +23,14 @@ export const urlStruttura = (nome: string) => indirizzo(`map/strutture/${nome}.p
 export const urlDecorazione = (nome: string) => indirizzo(`map/decorazioni/${nome}.png`);
 export const urlTerreno = (area: string, variante: number) => indirizzo(`map/terreni/${area}_${variante}.png`);
 
-/** Nome del file di un usabile: gli id sono camelCase, i file snake_case (dadoDoppio → dado_doppio). */
-export function fileOggetto(id: string): string {
-  return id.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
-}
-
 /** Icona di un usabile, o null se non è (ancora) disegnata. */
 export function urlOggetto(id: string): string | null {
-  return immagini[`../assets/items/${fileOggetto(id)}.png`] ?? null;
+  return immagini[`../assets/items/${nomeFile(id)}.png`] ?? null;
+}
+
+/** Immagine di una cartella del pacchetto (creature, draghi, reliquie, presagi, titoli, effetti, arena), o null se manca. */
+export function urlPacchetto(cartella: string, id: string): string | null {
+  return immagini[`../assets/${cartella}/${nomeFile(id)}.png`] ?? null;
 }
 
 /** Tipi di casella che hanno il loro disegno pixel (ora tutti); gli altri si disegnano con forme semplici. */

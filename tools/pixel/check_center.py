@@ -50,3 +50,19 @@ for name, f in (('moneta', sprites.moneta), ('scudo', items.scudo), ('portale', 
     print(f'{sym}{name:12} simmetrica rispetto a x={sx}')
     results.append(not ax)
 print(f'{sum(results)}/{len(results)} centrati')
+
+# ---- reliquie, icone interfaccia, Presagi, Titoli: simbolo centrato sul pixel 7 ----
+import icone
+def _bb(cv):
+    pts = [(x, y) for y, r in enumerate(cv) for x, v in enumerate(r) if v]
+    xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+    return (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+icon_ok = 0; icon_tot = 0
+for g, d in icone.all_icons().items():
+    for n, (fr, sy) in d.items():
+        icon_tot += 1
+        good = _bb(sy) == (7.0, 7.0) and (fr is None or _bb(fr) == (7.0, 7.0))
+        icon_ok += good
+        if not good:
+            print(f'NO {g}/{n}: simbolo {_bb(sy)}')
+print(f'{icon_ok}/{icon_tot} icone 16x16 (reliquie, interfaccia, presagi, titoli) centrate')

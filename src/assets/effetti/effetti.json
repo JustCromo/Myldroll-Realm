@@ -1,0 +1,79 @@
+{
+  "colpo": {
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "frames": 4,
+    "fps": 12,
+    "loop": false
+  },
+  "scintille_gloria": {
+    "frameWidth": 16,
+    "frameHeight": 16,
+    "frames": 4,
+    "fps": 8,
+    "loop": false
+  },
+  "monete": {
+    "frameWidth": 16,
+    "frameHeight": 16,
+    "frames": 4,
+    "fps": 8,
+    "loop": false
+  },
+  "teletrasporto": {
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "frames": 5,
+    "fps": 10,
+    "loop": false
+  },
+  "apertura_reliquia": {
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "frames": 5,
+    "fps": 10,
+    "loop": false
+  },
+  "santuario_acceso": {
+    "frameWidth": 16,
+    "frameHeight": 16,
+    "frames": 2,
+    "fps": 3,
+    "loop": true
+  },
+  "portale": {
+    "frameWidth": 16,
+    "frameHeight": 16,
+    "frames": 4,
+    "fps": 6,
+    "loop": true
+  },
+  "nido_acceso": {
+    "frameWidth": 48,
+    "frameHeight": 48,
+    "frames": 2,
+    "fps": 3,
+    "loop": true
+  },
+  "vento": {
+    "frameWidth": 32,
+    "frameHeight": 16,
+    "frames": 4,
+    "fps": 8,
+    "loop": true
+  },
+  "ghiaccio": {
+    "frameWidth": 16,
+    "frameHeight": 16,
+    "frames": 1,
+    "fps": 0,
+    "loop": false
+  },
+  "brace": {
+    "frameWidth": 16,
+    "frameHeight": 16,
+    "frames": 1,
+    "fps": 0,
+    "loop": false
+  }
+}

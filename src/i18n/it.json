@@ -27,15 +27,13 @@
     "turni": "Turni a testa",
     "seme": "Seme (facoltativo)",
     "semeAiuto": "Lascialo vuoto per una partita casuale. Con lo stesso seme la partita si ripete uguale.",
-    "inizia": "Inizia",
+    "inizia": "Avanti: scelta degli avatar",
     "errori": {
       "turniNonValidi": "I turni devono essere un numero intero da 1 a 200.",
       "semeNonValido": "Il seme deve essere un numero intero da 0 a 4294967295.",
       "tipoNonValido": "Ogni posto deve essere Giocatore o Bot.",
-      "avatarNonValido": "Scegli un avatar diverso per ogni posto.",
       "velocitaNonValida": "Scegli una velocità tra quelle proposte."
     },
-    "avatar": "Avatar",
     "velocita": "Velocità delle animazioni",
     "velocitaOpzioni": {
       "lenta": "Lenta",
@@ -62,14 +60,14 @@
     "sceltaEvento": "{nome}, scegli cosa fare",
     "sceltaPortale": "{nome}, vuoi usare il portale?",
     "botSceglie": "{nome} sta scegliendo…",
-    "aggiusti": "Aggiusti {n}",
     "sceltaAggiusto": "{nome}, hai tirato {valore}: vuoi aggiustare?",
     "aggiustoNessuno": "Vai di {passi}",
-    "statistiche": "Forza {forza} · Fortuna {fortuna} · Astuzia {astuzia} · Reliquie {reliquie}",
     "sceltaBersaglio": "{nome}, con chi scambi posto?",
     "annulla": "Annulla",
     "scheda": "Clicca un giocatore per la sua scheda e lo zaino",
-    "centra": "Centra"
+    "centra": "Centra",
+    "suoniSi": "Suoni: sì",
+    "suoniNo": "Suoni: no"
   },
   "caselle": {
     "normale": "Normale",
@@ -631,5 +629,15 @@
     "sfidaRiuscita": " · riuscita",
     "sfidaFallita": " · fallita",
     "sfidaSantuario": "Santuario raggiunto"
+  },
+  "sceltaAvatar": {
+    "titolo": "Scelta degli avatar",
+    "turno": "{nome}, scegli il tuo avatar",
+    "bot": "{nome} sta scegliendo…",
+    "preso": "di {nome}",
+    "pronti": "Tutti pronti",
+    "preparazione": "Preparazione della mappa…",
+    "indietro": "Indietro",
+    "aiuto": "Si sceglie a turno, nell'ordine dei posti. Un avatar già preso non si può scegliere."
   }
 }

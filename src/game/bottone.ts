@@ -1,8 +1,9 @@
 import * as Phaser from 'phaser';
-import { COLORE_BORDO, COLORE_TESTO, numero, PALETTE } from './colori.ts';
+import { COLORE_TESTO } from './colori.ts';
+import { cornice } from './caricamento.ts';
+import { audio } from './suoni.ts';
 
-const SFONDO = numero(PALETTE.sentiero);
-const SFONDO_SOPRA = numero(PALETTE.gloriaChiaro);
+type Stato = 'bottone_normale' | 'bottone_sopra' | 'bottone_spento';
 
 export interface OpzioniBottone {
   altezza?: number;
@@ -13,10 +14,11 @@ export interface OpzioniBottone {
   icona?: string;
 }
 
-/** Bottone semplice: rettangolo + testo, cliccabile solo quando è attivo. */
+/** Bottone: cornice 9-slice del pacchetto pixel + testo, cliccabile solo quando è attivo. */
 export class Bottone {
   readonly contenitore: Phaser.GameObjects.Container;
-  #sfondo: Phaser.GameObjects.Rectangle;
+  #sfondo: Phaser.GameObjects.NineSlice;
+  #etichetta: Phaser.GameObjects.Text;
   #attivo = true;
   #selezionato = false;
 
@@ -30,7 +32,7 @@ export class Bottone {
     opzioni: OpzioniBottone = {},
   ) {
     const altezza = opzioni.altezza ?? 44;
-    this.#sfondo = scena.add.rectangle(0, 0, larghezza, altezza, SFONDO).setStrokeStyle(2, COLORE_BORDO);
+    this.#sfondo = cornice(scena, 0, 0, larghezza, altezza, 'bottone_normale');
     const etichetta = scena.add.text(0, 0, testo, {
       fontFamily: 'sans-serif',
       fontSize: `${opzioni.dimensioneTesto ?? 18}px`,
@@ -39,6 +41,7 @@ export class Bottone {
     });
     if (opzioni.aCapo) etichetta.setOrigin(0, 0.5).setX(-larghezza / 2 + 12);
     else etichetta.setOrigin(0.5);
+    this.#etichetta = etichetta;
     const parti: Phaser.GameObjects.GameObject[] = [this.#sfondo, etichetta];
     if (opzioni.icona) {
       // Icona a sinistra, testo centrato nello spazio che resta.
@@ -48,11 +51,18 @@ export class Bottone {
     this.contenitore = scena.add.container(x, y, parti);
 
     this.#sfondo.setInteractive({ useHandCursor: true });
-    this.#sfondo.on('pointerover', () => this.#attivo && this.#sfondo.setFillStyle(SFONDO_SOPRA));
-    this.#sfondo.on('pointerout', () => this.#sfondo.setFillStyle(this.#selezionato ? SFONDO_SOPRA : SFONDO));
+    this.#sfondo.on('pointerover', () => this.#attivo && this.#stato('bottone_sopra'));
+    this.#sfondo.on('pointerout', () => this.#aggiorna());
     this.#sfondo.on('pointerup', () => {
-      if (this.#attivo) alClic();
+      if (!this.#attivo) return;
+      audio.suona('clic');
+      alClic();
     });
+  }
+
+  /** Cambia la scritta del bottone. */
+  set testo(valore: string) {
+    this.#etichetta.setText(valore);
   }
 
   get attivo(): boolean {
@@ -61,14 +71,22 @@ export class Bottone {
 
   set attivo(valore: boolean) {
     this.#attivo = valore;
-    this.contenitore.setAlpha(valore ? 1 : 0.45);
-    if (!valore) this.#sfondo.setFillStyle(SFONDO);
+    this.#etichetta.setAlpha(valore ? 1 : 0.55);
+    this.#aggiorna();
   }
 
   /** Bottone "scelto" (es. la linguetta della pagina aperta): resta evidenziato. */
   set selezionato(valore: boolean) {
     this.#selezionato = valore;
-    this.#sfondo.setFillStyle(valore ? SFONDO_SOPRA : SFONDO).setStrokeStyle(valore ? 3 : 2, COLORE_BORDO);
+    this.#aggiorna();
+  }
+
+  #aggiorna(): void {
+    this.#stato(!this.#attivo ? 'bottone_spento' : this.#selezionato ? 'bottone_sopra' : 'bottone_normale');
+  }
+
+  #stato(stato: Stato): void {
+    this.#sfondo.setTexture(`icona-${stato}`);
   }
 
   distruggi(): void {

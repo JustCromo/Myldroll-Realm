@@ -8,6 +8,7 @@ import { Bottone } from './bottone.ts';
 import { COLORE_TESTO, COLORE_TESTO_SPENTO, PALETTE } from './colori.ts';
 import { AVATAR } from './risorse.ts';
 import type { DatiScenaPartita } from './scenaPartita.ts';
+import { audio } from './suoni.ts';
 import { LARGHEZZA } from './scenaPartita.ts';
 
 /** Schermata finale: vincitori, classifica per Gloria, seme della partita. Le texture le carica la scena Partita. */
@@ -24,6 +25,7 @@ export class ScenaFine extends Phaser.Scene {
 
   create(): void {
     const { stato, nuovaPartita } = this.dati;
+    audio.suona('fanfara');
     const centro = LARGHEZZA / 2;
     const stile = { fontFamily: 'sans-serif', color: COLORE_TESTO };
 

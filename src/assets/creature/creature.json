@@ -1,0 +1,158 @@
+{
+  "frameWidth": 32,
+  "frameHeight": 32,
+  "columns": 3,
+  "animations": {
+    "fermo": {
+      "row": 0,
+      "frames": 2,
+      "fps": 2,
+      "loop": true
+    },
+    "attacco": {
+      "row": 1,
+      "frames": 3,
+      "fps": 8,
+      "loop": false
+    },
+    "colpita": {
+      "row": 2,
+      "frames": 2,
+      "fps": 8,
+      "loop": false
+    },
+    "sconfitta": {
+      "row": 3,
+      "frames": 3,
+      "fps": 5,
+      "loop": false
+    }
+  },
+  "creature": {
+    "cinghialino": {
+      "nome": "cinghialino",
+      "area": "bosco",
+      "forte": false
+    },
+    "vespe_giganti": {
+      "nome": "vespeGiganti",
+      "area": "bosco",
+      "forte": false
+    },
+    "lupo_grigio": {
+      "nome": "lupoGrigio",
+      "area": "bosco",
+      "forte": false
+    },
+    "folletto": {
+      "nome": "folletto",
+      "area": "bosco",
+      "forte": false
+    },
+    "cervo_antico": {
+      "nome": "cervoAntico",
+      "area": "bosco",
+      "forte": true
+    },
+    "ranocchione": {
+      "nome": "ranocchione",
+      "area": "paludi",
+      "forte": false
+    },
+    "sanguisughe": {
+      "nome": "sanguisughe",
+      "area": "paludi",
+      "forte": false
+    },
+    "fuoco_fatuo": {
+      "nome": "fuocoFatuo",
+      "area": "paludi",
+      "forte": false
+    },
+    "coccodrillo": {
+      "nome": "coccodrillo",
+      "area": "paludi",
+      "forte": false
+    },
+    "strega_della_nebbia": {
+      "nome": "stregaDellaNebbia",
+      "area": "paludi",
+      "forte": true
+    },
+    "pipistrelli": {
+      "nome": "pipistrelli",
+      "area": "gole",
+      "forte": false
+    },
+    "golem_di_sasso": {
+      "nome": "golemDiSasso",
+      "area": "gole",
+      "forte": false
+    },
+    "grifone": {
+      "nome": "grifone",
+      "area": "gole",
+      "forte": false
+    },
+    "caprone_rupestre": {
+      "nome": "caproneRupestre",
+      "area": "gole",
+      "forte": false
+    },
+    "viverna": {
+      "nome": "viverna",
+      "area": "gole",
+      "forte": true
+    },
+    "granchio_di_cristallo": {
+      "nome": "granchioDiCristallo",
+      "area": "cascate",
+      "forte": false
+    },
+    "serpe_d_acqua": {
+      "nome": "serpeDAcqua",
+      "area": "cascate",
+      "forte": false
+    },
+    "ondina": {
+      "nome": "ondina",
+      "area": "cascate",
+      "forte": false
+    },
+    "anguilla_abissale": {
+      "nome": "anguillaAbissale",
+      "area": "cascate",
+      "forte": false
+    },
+    "leviatano": {
+      "nome": "leviatano",
+      "area": "cascate",
+      "forte": true
+    },
+    "automa_rotto": {
+      "nome": "automaRotto",
+      "area": "rovine",
+      "forte": false
+    },
+    "guardiano_di_pietra": {
+      "nome": "guardianoDiPietra",
+      "area": "rovine",
+      "forte": false
+    },
+    "spettro": {
+      "nome": "spettro",
+      "area": "rovine",
+      "forte": false
+    },
+    "sciame_di_ruggine": {
+      "nome": "sciameDiRuggine",
+      "area": "rovine",
+      "forte": false
+    },
+    "colosso_addormentato": {
+      "nome": "colossoAddormentato",
+      "area": "rovine",
+      "forte": true
+    }
+  }
+}

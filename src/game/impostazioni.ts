@@ -3,7 +3,7 @@ import type { TipoGiocatore } from '../engine/tipi.ts';
 
 /** Valori grezzi del modulo "Nuova partita", così come arrivano dal DOM. */
 export interface ValoriModulo {
-  posti: { tipo: string; nome: string; avatar: string }[];
+  posti: { tipo: string; nome: string }[];
   turni: string;
   seme: string;
   /** Velocità delle animazioni (facoltativa: predefinita "normale"). */
@@ -13,12 +13,12 @@ export interface ValoriModulo {
 export const VELOCITA = ['lenta', 'normale', 'veloce'] as const;
 export type Velocita = (typeof VELOCITA)[number];
 
-export type ErroreImpostazioni = 'turniNonValidi' | 'semeNonValido' | 'tipoNonValido' | 'avatarNonValido' | 'velocitaNonValida';
+export type ErroreImpostazioni = 'turniNonValidi' | 'semeNonValido' | 'tipoNonValido' | 'velocitaNonValida';
 
 export type EsitoImpostazioni =
   | {
       ok: true;
-      giocatori: { nome: string; tipo: TipoGiocatore; avatar: string }[];
+      giocatori: { nome: string; tipo: TipoGiocatore }[];
       turniTotali: number;
       seme: number;
       velocita: Velocita;
@@ -32,24 +32,21 @@ const MAX_SEME = 0xffffffff;
 /**
  * Controlla i valori del modulo. I posti sono sempre 4: ognuno è un giocatore o un bot.
  * Nome vuoto = nome predefinito. Seme vuoto = `semeCasuale()`.
- * Ogni posto ha un avatar diverso, scelto tra quelli disponibili.
+ * Gli avatar si scelgono dopo, a turno (vedi scegliAvatar).
  */
 export function leggiImpostazioni(
   valori: ValoriModulo,
   nomePredefinito: (tipo: TipoGiocatore, posto: number) => string,
   semeCasuale: () => number,
-  avatarDisponibili: readonly string[],
 ): EsitoImpostazioni {
   if (valori.posti.length !== MAX_GIOCATORI) return { ok: false, errore: 'tipoNonValido' };
 
-  const giocatori: { nome: string; tipo: TipoGiocatore; avatar: string }[] = [];
+  const giocatori: { nome: string; tipo: TipoGiocatore }[] = [];
   for (const [i, posto] of valori.posti.entries()) {
     if (posto.tipo !== 'umano' && posto.tipo !== 'bot') return { ok: false, errore: 'tipoNonValido' };
-    if (!avatarDisponibili.includes(posto.avatar)) return { ok: false, errore: 'avatarNonValido' };
     const nome = [...posto.nome.trim()].slice(0, MAX_NOME).join('').trim();
-    giocatori.push({ tipo: posto.tipo, nome: nome || nomePredefinito(posto.tipo, i + 1), avatar: posto.avatar });
+    giocatori.push({ tipo: posto.tipo, nome: nome || nomePredefinito(posto.tipo, i + 1) });
   }
-  if (new Set(giocatori.map((g) => g.avatar)).size !== giocatori.length) return { ok: false, errore: 'avatarNonValido' };
 
   const testoTurni = valori.turni.trim();
   if (!/^\d{1,3}$/.test(testoTurni)) return { ok: false, errore: 'turniNonValidi' };

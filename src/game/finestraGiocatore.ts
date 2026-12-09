@@ -5,6 +5,8 @@ import type { Giocatore, StatoPartita } from '../engine/tipi.ts';
 import { formatta, testi } from '../i18n/testi.ts';
 import { chiaveAnimazione } from './avatar.ts';
 import { Bottone } from './bottone.ts';
+import { cornice } from './caricamento.ts';
+import { chiavePresagio, chiaveReliquia, chiaveTitolo } from './fogli.ts';
 import { COLORE_BORDO, COLORE_PANNELLO, COLORE_TESTO, COLORE_TESTO_SPENTO, coloreDrago, numero, PALETTE } from './colori.ts';
 import {
   descriviPresagio,
@@ -70,9 +72,7 @@ export class FinestraGiocatore {
       .setDepth(PROFONDITA)
       .setInteractive();
     velo.on('pointerup', () => this.chiudi());
-    const fondo = scena.add
-      .rectangle(cx, cy, LARGHEZZA, ALTEZZA, COLORE_PANNELLO, 1)
-      .setStrokeStyle(3, COLORE_BORDO)
+    const fondo = cornice(scena, cx, cy, LARGHEZZA, ALTEZZA)
       .setDepth(PROFONDITA + 1)
       .setInteractive(); // i clic sulla finestra non la chiudono
     this.#fissi.push(velo, fondo);
@@ -170,17 +170,18 @@ export class FinestraGiocatore {
     };
     const massimo = stato.contenuti.regole.statisticaMassima;
     for (const s of ['forza', 'fortuna', 'astuzia'] as const) {
-      this.#testo(sinistra, y, testi.statistiche[s], 15).setFontStyle('bold');
+      this.#icona(sinistra + 8, y + 9, `icona-${s}`);
+      this.#testo(sinistra + 20, y, testi.statistiche[s], 15).setFontStyle('bold');
       for (let k = 0; k < massimo; k++) {
         const pieno = k < g[s];
         this.#pagina.push(
           this.#scena.add
-            .rectangle(sinistra + 92 + k * 18, y + 9, 13, 13, pieno ? numero(PALETTE.gloria) : COLORE_PANNELLO)
+            .rectangle(sinistra + 106 + k * 18, y + 9, 13, 13, pieno ? numero(PALETTE.gloria) : COLORE_PANNELLO)
             .setStrokeStyle(2, COLORE_BORDO)
             .setDepth(PROFONDITA + 2),
         );
       }
-      this.#testo(sinistra + 100 + massimo * 18, y, spiegazioni[s], 14, COLORE_TESTO_SPENTO);
+      this.#testo(sinistra + 114 + massimo * 18, y, spiegazioni[s], 14, COLORE_TESTO_SPENTO);
       y += 24;
     }
 
@@ -226,8 +227,9 @@ export class FinestraGiocatore {
           testa.giocatori.length === 0
             ? testi.info.nessuno
             : `${testa.giocatori.map((x) => x.nome).join(', ')} (${testa.valore})`;
-        this.#testo(sinistra, y, `${nomeTitolo(id)}: ${descriviTitolo(id)}`, 14).setFontStyle('bold');
-        this.#testo(sinistra + 16, y + 18, formatta(testi.finestra.titoloStato, { mio, chi }), 13, COLORE_TESTO_SPENTO);
+        this.#icona(sinistra + 8, y + 9, chiaveTitolo(id));
+        this.#testo(sinistra + 20, y, `${nomeTitolo(id)}: ${descriviTitolo(id)}`, 14).setFontStyle('bold');
+        this.#testo(sinistra + 20, y + 18, formatta(testi.finestra.titoloStato, { mio, chi }), 13, COLORE_TESTO_SPENTO);
         y += 40;
       }
     }
@@ -235,7 +237,8 @@ export class FinestraGiocatore {
     const presagio = definizionePresagio(stato);
     if (presagio) {
       y = this.#titoletto(sinistra, y + 4, formatta(testi.info.presagio, { nome: nomePresagio(presagio.id) }));
-      this.#testo(sinistra, y, descriviPresagio(presagio.id), 14).setWordWrapWidth(LARGHEZZA - 48);
+      this.#icona(sinistra + 8, y + 9, chiavePresagio(presagio.id));
+      this.#testo(sinistra + 20, y, descriviPresagio(presagio.id), 14).setWordWrapWidth(LARGHEZZA - 48);
     }
   }
 
@@ -279,7 +282,11 @@ export class FinestraGiocatore {
       const x = sinistra + LATO_POSTO / 2 + k * (LATO_POSTO + 18);
       this.#posto(x, y + LATO_POSTO / 2, chiave === selezionato, id === null ? null : () => ricomincia(chiave), (xx, yy) => {
         if (id === null) return;
-        // Le reliquie non hanno ancora un disegno: una gemma col colore del drago, oro se rara.
+        if (this.#scena.textures.exists(chiaveReliquia(id))) {
+          this.#pagina.push(this.#scena.add.image(xx, yy - 6, chiaveReliquia(id)).setScale(2.5).setDepth(PROFONDITA + 3));
+          return;
+        }
+        // Senza disegno: una gemma col colore del drago, oro se rara.
         const def = stato.contenuti.reliquie.find((r) => r.id === id);
         const colore = def?.drago ? coloreDrago(def.drago) : def?.rara ? PALETTE.gloria : PALETTE.rovine;
         this.#pagina.push(
@@ -338,6 +345,11 @@ export class FinestraGiocatore {
     if (alClic) r.setInteractive({ useHandCursor: true }).on('pointerup', alClic);
     this.#pagina.push(r);
     contenuto(x, y + 6);
+  }
+
+  /** Icona 16×16 del pacchetto, se c'è. */
+  #icona(x: number, y: number, chiave: string): void {
+    if (this.#scena.textures.exists(chiave)) this.#pagina.push(this.#scena.add.image(x, y, chiave).setDepth(PROFONDITA + 3));
   }
 
   #titoletto(x: number, y: number, testo: string): number {

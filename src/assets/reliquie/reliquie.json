@@ -1,0 +1,170 @@
+{
+  "ferro_di_cavallo": {
+    "nome": "ferroDiCavallo",
+    "rarita": "normale"
+  },
+  "quadrifoglio": {
+    "nome": "quadrifoglio",
+    "rarita": "normale"
+  },
+  "bussola_incrinata": {
+    "nome": "bussolaIncrinata",
+    "rarita": "normale"
+  },
+  "borsa_bucata": {
+    "nome": "borsaBucata",
+    "rarita": "normale"
+  },
+  "corno_da_caccia": {
+    "nome": "cornoDaCaccia",
+    "rarita": "normale"
+  },
+  "zanna_di_lupo": {
+    "nome": "zannaDiLupo",
+    "rarita": "normale"
+  },
+  "scarpe_leggere": {
+    "nome": "scarpeLeggere",
+    "rarita": "normale"
+  },
+  "trifoglio_secco": {
+    "nome": "trifoglioSecco",
+    "rarita": "normale"
+  },
+  "amuleto_di_sale": {
+    "nome": "amuletoDiSale",
+    "rarita": "normale"
+  },
+  "lanterna_di_lucciole": {
+    "nome": "lanternaDiLucciole",
+    "rarita": "normale"
+  },
+  "salvadanaio": {
+    "nome": "salvadanaio",
+    "rarita": "normale"
+  },
+  "tessera_del_mercante": {
+    "nome": "tesseraDelMercante",
+    "rarita": "normale"
+  },
+  "sacchetto_di_pelle": {
+    "nome": "sacchettoDiPelle",
+    "rarita": "normale"
+  },
+  "moneta_dimenticata": {
+    "nome": "monetaDimenticata",
+    "rarita": "normale"
+  },
+  "mappa_strappata": {
+    "nome": "mappaStrappata",
+    "rarita": "normale"
+  },
+  "corona_di_muschio": {
+    "nome": "coronaDiMuschio",
+    "rarita": "rara"
+  },
+  "spada_runica": {
+    "nome": "spadaRunica",
+    "rarita": "rara"
+  },
+  "sigillo_del_mercante": {
+    "nome": "sigilloDelMercante",
+    "rarita": "rara"
+  },
+  "coppa_di_cristallo": {
+    "nome": "coppaDiCristallo",
+    "rarita": "rara"
+  },
+  "astrolabio": {
+    "nome": "astrolabio",
+    "rarita": "rara"
+  },
+  "occhio_di_pietra": {
+    "nome": "occhioDiPietra",
+    "rarita": "rara"
+  },
+  "forziere_piccolo": {
+    "nome": "forzierePiccolo",
+    "rarita": "rara"
+  },
+  "scaglia_di_fuoco": {
+    "nome": "scagliaDiFuoco",
+    "rarita": "drago",
+    "drago": "fuoco"
+  },
+  "cuore_di_brace": {
+    "nome": "cuoreDiBrace",
+    "rarita": "drago",
+    "drago": "fuoco"
+  },
+  "perla_di_marea": {
+    "nome": "perlaDiMarea",
+    "rarita": "drago",
+    "drago": "marea"
+  },
+  "conchiglia_delle_maree": {
+    "nome": "conchigliaDelleMaree",
+    "rarita": "drago",
+    "drago": "marea"
+  },
+  "piuma_di_tempesta": {
+    "nome": "piumaDiTempesta",
+    "rarita": "drago",
+    "drago": "tempesta"
+  },
+  "occhio_del_ciclone": {
+    "nome": "occhioDelCiclone",
+    "rarita": "drago",
+    "drago": "tempesta"
+  },
+  "scudo_di_pietra": {
+    "nome": "scudoDiPietra",
+    "rarita": "drago",
+    "drago": "pietra"
+  },
+  "cuore_di_granito": {
+    "nome": "cuoreDiGranito",
+    "rarita": "drago",
+    "drago": "pietra"
+  },
+  "lacrima_di_ghiaccio": {
+    "nome": "lacrimaDiGhiaccio",
+    "rarita": "drago",
+    "drago": "gelo"
+  },
+  "cristallo_di_gelo": {
+    "nome": "cristalloDiGelo",
+    "rarita": "drago",
+    "drago": "gelo"
+  },
+  "seme_antico": {
+    "nome": "semeAntico",
+    "rarita": "drago",
+    "drago": "bosco"
+  },
+  "corona_di_rami": {
+    "nome": "coronaDiRami",
+    "rarita": "drago",
+    "drago": "bosco"
+  },
+  "zanna_d_oro": {
+    "nome": "zannaDOro",
+    "rarita": "drago",
+    "drago": "oro"
+  },
+  "corona_d_oro": {
+    "nome": "coronaDOro",
+    "rarita": "drago",
+    "drago": "oro"
+  },
+  "vello_d_ombra": {
+    "nome": "velloDOmbra",
+    "rarita": "drago",
+    "drago": "ombra"
+  },
+  "occhio_d_ombra": {
+    "nome": "occhioDOmbra",
+    "rarita": "drago",
+    "drago": "ombra"
+  }
+}

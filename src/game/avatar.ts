@@ -94,3 +94,36 @@ export function assegnaAvatar(scelti: (string | null)[], disponibili: readonly s
   }
   return risultato;
 }
+
+// ---------- scelta degli avatar a turno ----------
+
+/** Posto che deve scegliere ora (il primo senza avatar), o null se hanno scelto tutti. */
+export function turnoDiScelta(scelti: readonly (string | null)[]): number | null {
+  const i = scelti.indexOf(null);
+  return i < 0 ? null : i;
+}
+
+/**
+ * Il posto `posto` sceglie `avatar`. Valida solo se tocca a lui, l'avatar esiste e nessuno l'ha già preso.
+ * Restituisce le nuove scelte, o null se la scelta non è valida (le vecchie non cambiano).
+ */
+export function scegliAvatar(
+  scelti: readonly (string | null)[],
+  posto: number,
+  avatar: string,
+  disponibili: readonly string[],
+): (string | null)[] | null {
+  if (turnoDiScelta(scelti) !== posto) return null;
+  if (!disponibili.includes(avatar) || scelti.includes(avatar)) return null;
+  const nuovi = [...scelti];
+  nuovi[posto] = avatar;
+  return nuovi;
+}
+
+/** Scelta di un bot: un avatar libero che dipende dal seme della partita (stesso seme, stessa scelta). */
+export function sceltaBot(scelti: readonly (string | null)[], disponibili: readonly string[], seme: number): string | null {
+  const liberi = disponibili.filter((a) => !scelti.includes(a));
+  if (liberi.length === 0) return null;
+  const posto = turnoDiScelta(scelti) ?? 0;
+  return liberi[((seme >>> 0) + posto * 7919) % liberi.length]!;
+}

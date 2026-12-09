@@ -24,8 +24,13 @@ const browser = await chromium.launch();
 const errori: string[] = [];
 try {
   const pagina = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  pagina.on('pageerror', (e) => errori.push(`pageerror: ${e.message}`));
-  pagina.on('console', (m) => m.type() === 'error' && errori.push(`console: ${m.text()}`));
+  // Gli errori si scrivono anche subito: se la prova si blocca prima della fine si vede perché.
+  const errore = (testo: string) => {
+    errori.push(testo);
+    console.error(testo);
+  };
+  pagina.on('pageerror', (e) => errore(`pageerror: ${e.message}\n${e.stack ?? ''}`));
+  pagina.on('console', (m) => m.type() === 'error' && errore(`console: ${m.text()}`));
 
   await pagina.goto(indirizzo);
   await pagina.fill('input[name="nome-1"]', 'Ivan');
@@ -44,7 +49,21 @@ try {
   await pagina.fill('input[name="turni"]', String(turni));
   await pagina.click('button[type="submit"]');
 
-  await pagina.waitForFunction(() => (window as any).__myldroll?.scenaAttiva() === 'Partita');
+  // Scelta degli avatar a turno: tocca a Ivan (posto 1), poi ai tre bot.
+  await pagina.waitForFunction(() => (window as any).__myldroll?.scenaAttiva() === 'SceltaAvatar');
+  await pagina.waitForTimeout(400);
+  await pagina.screenshot({ path: join(cartella, '1b-scelta-avatar.png') });
+  const cartaAvatar = (i: number) => ({ x: 640 - 1.5 * 250 + (i % 4) * 250, y: 250 + Math.floor(i / 4) * 214 });
+  await pagina.mouse.click(cartaAvatar(1).x, cartaAvatar(1).y);
+  // Un secondo clic mentre sceglie un bot non deve contare.
+  await pagina.mouse.click(cartaAvatar(2).x, cartaAvatar(2).y);
+  await pagina.waitForTimeout(1000);
+  await pagina.screenshot({ path: join(cartella, '1c-scelta-avatar-bot.png') });
+  await pagina.waitForFunction(() => (window as any).__myldroll?.scenaAttiva() === 'Partita', null, { timeout: 15000 });
+  const avatarScelti: string[] = await pagina.evaluate(() => (window as any).__myldroll.stato().giocatori.map((g: any) => g.avatar));
+  if (new Set(avatarScelti).size !== 4) throw new Error(`avatar ripetuti: ${avatarScelti.join(', ')}`);
+  if (avatarScelti[0] !== 'slime') throw new Error(`Ivan doveva avere slime, ha ${avatarScelti[0]}`);
+  console.log(`avatar scelti: ${avatarScelti.join(', ')}`);
   await pagina.waitForTimeout(400);
   await pagina.screenshot({ path: join(cartella, '2-inizio.png') });
   // Finestra d'inizio con Presagio e titoli: finché è aperta non si gioca.

@@ -1,0 +1,35 @@
+{
+  "frameWidth": 48,
+  "frameHeight": 48,
+  "columns": 4,
+  "animations": {
+    "vola": {
+      "row": 0,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "posato": {
+      "row": 1,
+      "frames": 2,
+      "fps": 2,
+      "loop": true
+    },
+    "ruggito": {
+      "row": 2,
+      "frames": 3,
+      "fps": 6,
+      "loop": false
+    }
+  },
+  "draghi": [
+    "fuoco",
+    "marea",
+    "tempesta",
+    "pietra",
+    "gelo",
+    "bosco",
+    "oro",
+    "ombra"
+  ]
+}

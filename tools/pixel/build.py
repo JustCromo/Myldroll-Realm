@@ -121,3 +121,5 @@ def build(out):
 if __name__ == '__main__':
     n = build(sys.argv[1])
     print(n, 'avatar generati')
+    from build_extra import build_extra
+    print(build_extra(sys.argv[1]))

@@ -2,9 +2,9 @@
 
 Gioco da tavolo digitale in stile party game, costruito sul gioco dell'oca con dinamiche roguelike: percorso ad anello in 5 aree, d12, draghi, reliquie, eventi. Si gioca in 2-4 sullo stesso schermo; vince chi ha più Gloria dopo 30 turni.
 
-> Stato: **tappa 8 di 10**: partita giocabile nel browser, 1-4 giocatori umani a turno sullo stesso schermo e bot negli altri posti. Funzionano Via, Fortuna/Sfortuna, Eventi, Leve, Portali, l'economia (Negozi, 11 usabili, aggiusti di Astuzia), creature (25, con scontro animato) e reliquie (38), i draghi (8, 3 per partita, sfide per tutti e Drago del Reame), i Presagi, i titoli bonus e la rimonta. Ogni giocatore ha scheda e zaino. Ora la **mappa è generata dal seme**: 5 aree, rilievo, lago, fiumi, 320-360 caselle. Manca la grafica definitiva (creature, draghi, reliquie, suoni).
+> Stato: **tappa 9 di 10**: partita giocabile nel browser, 1-4 giocatori umani a turno sullo stesso schermo e bot negli altri posti. Funzionano Via, Fortuna/Sfortuna, Eventi, Leve, Portali, l'economia (Negozi, 11 usabili, aggiusti di Astuzia), creature (25, con scontro animato) e reliquie (38), i draghi (8, 3 per partita, sfide per tutti e Drago del Reame), i Presagi, i titoli bonus e la rimonta. Ogni giocatore ha scheda e zaino. La **mappa è generata dal seme**: 5 aree, rilievo, lago, fiumi, 320-360 caselle. Ora c'è la **grafica definitiva** del pacchetto pixel e ci sono i **suoni**. Manca il bilanciamento (tappa 10).
 >
-> Grafica: pixel art con la palette **Pergamena calda**. Avatar animati (fermo, cammina, felice, triste), caselle, icone degli usabili, terreni, decorazioni e strutture del pacchetto pixel.
+> Grafica: pixel art con la palette **Pergamena calda**, tutta dal pacchetto pixel: avatar animati, creature animate (fermo, attacco, colpita, sconfitta) in un'arena per area, draghi animati (volo, posato sul nido, ruggito), icone di reliquie, Presagi, titoli e statistiche, effetti (colpo, monete, Gloria, teletrasporto, portali e Santuari accesi, nido, vento, ghiaccio, brace), cornici e bottoni 9-slice. Suoni sintetizzati in stile chiptune (nessun file audio), con il bottone **Suoni: sì/no**.
 
 ## Requisiti
 
@@ -26,9 +26,9 @@ Per `prova:browser` serve una volta `npx playwright install chromium-headless-sh
 
 ## Come si gioca (per ora)
 
-1. Nel modulo scegli per ogni posto **Giocatore** o **Bot**, il nome e l'**avatar** (sempre diversi tra i posti), poi i turni, se vuoi il seme e la **velocità delle animazioni** (lenta, normale, veloce).
+1. Nel modulo scegli per ogni posto **Giocatore** o **Bot** e il nome, poi i turni, se vuoi il seme e la **velocità delle animazioni** (lenta, normale, veloce). Poi si scelgono gli **avatar a turno**, nell'ordine dei posti: un avatar già preso non si può scegliere; i bot scelgono da soli.
 2. Prima di tirare puoi usare **un oggetto** dai bottoni sotto il dado: un dado speciale si tira al posto del d12; Trappola, Scambio, Portale tascabile e Fulmine hanno effetto subito; lo Scudo si attiva da solo sulla prossima Sfortuna.
-3. La **mappa** si sposta da sola sulla pedina di turno. Puoi trascinarla col mouse, ingrandirla con la rotella o coi bottoni − e + in alto a sinistra; **Centra** torna sulla pedina di turno.
+3. La **mappa** si sposta da sola sulla pedina di turno. Puoi trascinarla col mouse, ingrandirla con la rotella o coi bottoni − e + in alto a sinistra; **Centra** torna sulla pedina di turno; **Suoni** li accende o spegne (si ricorda nel browser).
 4. Premi **Tira il dado** (o Spazio/Invio). Se hai **aggiusti di Astuzia** scegli se correggere il tiro di ±1 (o ±2): sulla mappa vedi dove arriveresti. Spazio/Invio parte senza aggiusti. Gli aggiusti si ricaricano passando dal Via.
 5. Passando su un **Negozio** ti fermi (se hai Monete e posto per un oggetto): compri quello che vuoi tra 3 offerte e poi riparti con i passi rimasti.
 6. Ai bivi clicca sulla casella evidenziata o sul bottone **Strada A / B**.
@@ -58,9 +58,9 @@ src/
   mapgen/   generatore della mappa (mondo, sentieri, caselle, controlli, disegno senza DOM)
   data/     contenuti in JSON (mappa di prova per i test, regole, tabelle, eventi, usabili, negozi, creature, reliquie, draghi, presagi, titoli) e schemi di controllo
   i18n/     testi per l'interfaccia (it.json)
-  assets/   immagini pixel: avatar (spritesheet + avatars.json), caselle, usabili, icone, terreni e strutture della mappa
+  assets/   immagini pixel: avatar, creature e draghi (spritesheet + JSON), effetti (effetti.json), arene, reliquie, Presagi, titoli, caselle, usabili, icone e cornici, terreni e strutture della mappa
   bots/     strategie dei bot
-  game/     modulo iniziale, scene Phaser (partita, fine), layout e regia
+  game/     modulo iniziale, scene Phaser (scelta degli avatar, partita, fine), caricamento della grafica, suoni, layout e regia
 tests/      test del motore e dei dati
 tools/sim/  demo e, più avanti, simulatore per il bilanciamento
 tools/mappe/ generatore della mappa di prova

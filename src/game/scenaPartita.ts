@@ -53,6 +53,9 @@ import {
 } from './descrizioni.ts';
 import { scostamentoPedina, type Punto } from './layout.ts';
 import { caricaImmaginiMondo, creaTextureMondo } from './disegnoMappa.ts';
+import { caricaGrafica, cornice, giocaEffetto, preparaGrafica } from './caricamento.ts';
+import { audio, suonoPerEvento } from './suoni.ts';
+import { chiaveAnimDrago, chiaveDrago, chiaveEffetto, chiavePresagio, chiaveReliquia, chiaveTitolo } from './fogli.ts';
 import type { MappaGenerata } from '../mapgen/index.ts';
 import { Regia } from './regia.ts';
 import type { Velocita } from './impostazioni.ts';
@@ -74,6 +77,12 @@ const DISTANZA_PEDINA = 8;
  * La mappa sta in coordinate lontane dall'interfaccia (da x = MONDO_X in poi): la vede solo la
  * telecamera della mappa, che si muove e ingrandisce; l'interfaccia la vede la telecamera principale.
  */
+/** Icone delle due righe di numeri di ogni giocatore nel pannello. */
+const ICONE_RIGA = [
+  ['oggetto-gloria', 'icona-moneta', 'icona-aggiusto'],
+  ['icona-forza', 'icona-fortuna', 'icona-astuzia', 'icona-reliquia'],
+] as const;
+
 const MONDO_X = 4000;
 /** Ingrandimenti della mappa: il primo (vista intera) si calcola, gli altri sono interi. */
 const ZOOM_INTERI = [1, 2];
@@ -139,6 +148,8 @@ export class ScenaPartita extends Phaser.Scene {
   private iconaDado!: Phaser.GameObjects.Image;
   private testoRegistro!: Phaser.GameObjects.Text;
   private righeGiocatori: Phaser.GameObjects.Text[] = [];
+  /** Numeri accanto alle icone (Gloria, Monete, Aggiusti; Forza, Fortuna, Astuzia, Reliquie) di ogni riga. */
+  private valoriGiocatori: Phaser.GameObjects.Text[][] = [];
   /** Icone degli usabili di ogni giocatore nel pannello. */
   private iconeGiocatori: Phaser.GameObjects.Image[][] = [];
   private segniTrappole: Phaser.GameObjects.Image[] = [];
@@ -160,10 +171,10 @@ export class ScenaPartita extends Phaser.Scene {
   private inizio: { oggetti: Phaser.GameObjects.GameObject[]; bottone: Bottone } | null = null;
   private cartello: Phaser.GameObjects.GameObject[] = [];
   private strade!: Phaser.GameObjects.Graphics;
-  private immaginiCaselle = new Map<string, Phaser.GameObjects.Image>();
+  private immaginiCaselle = new Map<string, Phaser.GameObjects.Sprite>();
   /** Anelli dei Santuari accesi, ghiaccio e altri segni dei draghi sulla mappa. */
   private segniDraghi: Phaser.GameObjects.GameObject[] = [];
-  private nido!: Phaser.GameObjects.Image;
+  private nido!: Phaser.GameObjects.Sprite;
   private testoInfo!: Phaser.GameObjects.Text;
   private righeDraghi: string[] = [];
 
@@ -188,6 +199,7 @@ export class ScenaPartita extends Phaser.Scene {
     this.nuovaPartita = dati.nuovaPartita;
     this.pedine = [];
     this.righeGiocatori = [];
+    this.valoriGiocatori = [];
     this.iconeGiocatori = [];
     this.segniTrappole = [];
     this.sceltaBersaglio = false;
@@ -206,45 +218,12 @@ export class ScenaPartita extends Phaser.Scene {
 
   preload(): void {
     caricaImmaginiMondo(this);
-    for (const a of AVATAR.avatars) {
-      if (!this.textures.exists(`avatar-${a}`)) {
-        this.load.spritesheet(`avatar-${a}`, urlAvatar(a), { frameWidth: AVATAR.frameWidth, frameHeight: AVATAR.frameHeight });
-      }
-    }
-    for (const tipo of CASELLE_DISEGNATE) {
-      if (!this.textures.exists(`casella-${tipo}`)) this.load.image(`casella-${tipo}`, urlCasella(tipo));
-    }
-    for (const nome of ['nido', 'nido_acceso']) {
-      if (!this.textures.exists(`struttura-${nome}`)) this.load.image(`struttura-${nome}`, urlStruttura(nome));
-    }
-    for (const icona of ['d12', 'moneta']) {
-      if (!this.textures.exists(`icona-${icona}`)) this.load.image(`icona-${icona}`, urlIcona(icona));
-    }
-    for (const u of [...this.regia.stato.contenuti.usabili, { id: 'gloria' }]) {
-      const url = urlOggetto(u.id);
-      if (url && !this.textures.exists(`oggetto-${u.id}`)) this.load.image(`oggetto-${u.id}`, url);
-    }
+    caricaGrafica(this, this.regia.stato.contenuti);
   }
 
-  /** Pixel nitidi negli ingrandimenti e animazioni degli avatar lette da avatars.json. */
+  /** Animazioni pronte; chi non ha un avatar valido (non succede dal modulo) prende il primo libero. */
   private preparaGrafica(): void {
-    for (const chiave of this.textures.getTextureKeys()) {
-      if (/^(avatar|casella|icona|oggetto|struttura)-/.test(chiave)) this.textures.get(chiave).setFilter(Phaser.Textures.FilterMode.NEAREST);
-    }
-    for (const a of AVATAR.avatars) {
-      for (const anim of ANIMAZIONI) {
-        const chiave = chiaveAnimazione(a, anim);
-        if (this.anims.exists(chiave)) continue;
-        const dati = AVATAR.animations[anim];
-        this.anims.create({
-          key: chiave,
-          frames: this.anims.generateFrameNumbers(`avatar-${a}`, { frames: fotogrammi(AVATAR, anim) }),
-          frameRate: dati.fps,
-          repeat: dati.loop ? -1 : 0,
-        });
-      }
-    }
-    // Chi non ha un avatar valido (non succede dal modulo) prende il primo libero.
+    preparaGrafica(this, this.regia.stato.contenuti);
     const scelti = this.regia.stato.giocatori.map((g) => (g.avatar && AVATAR.avatars.includes(g.avatar) ? g.avatar : null));
     this.avatarGiocatori = assegnaAvatar(scelti, AVATAR.avatars) ?? scelti.map(() => AVATAR.avatars[0]!);
   }
@@ -274,14 +253,14 @@ export class ScenaPartita extends Phaser.Scene {
     const disegno = creaTextureMondo(this, this.generata, 'mondo');
     this.add.image(MONDO_X, 0, 'mondo').setOrigin(0, 0);
     // Nido del drago al centro della mappa: si accende quando c'è un drago.
-    this.nido = this.add.image(MONDO_X + disegno.nido.x, disegno.nido.y, 'struttura-nido').setDepth(1);
+    this.nido = this.add.sprite(MONDO_X + disegno.nido.x, disegno.nido.y, 'struttura-nido').setDepth(1);
     this.strade = this.add.graphics().setDepth(2);
     this.scorciatoie = this.add.graphics().setDepth(2);
     this.disegnaStrade();
 
     for (const casella of Object.values(mappa.caselle)) {
       const { x, y } = this.pos(casella.id);
-      this.immaginiCaselle.set(casella.id, this.add.image(x, y, 'casella-normale').setDepth(2));
+      this.immaginiCaselle.set(casella.id, this.add.sprite(x, y, 'casella-normale').setDepth(2));
     }
     this.aggiornaCaselle();
     // Presagio, titoli in palio e draghi: riquadro fisso in basso a sinistra sopra la mappa. Un clic apre la scheda.
@@ -342,6 +321,13 @@ export class ScenaPartita extends Phaser.Scene {
     new Bottone(this, 26, 24, 34, '−', () => this.cambiaZoom(-1), piccolo).contenitore.setDepth(9);
     new Bottone(this, 64, 24, 34, '+', () => this.cambiaZoom(1), piccolo).contenitore.setDepth(9);
     new Bottone(this, 134, 24, 96, testi.partita.centra, () => this.segui(), { altezza: 28, dimensioneTesto: 13 }).contenitore.setDepth(9);
+    // Suoni sì/no: si ricorda nel browser.
+    const etichettaSuoni = () => (audio.acceso ? testi.partita.suoniSi : testi.partita.suoniNo);
+    const suoni: Bottone = new Bottone(this, 240, 24, 104, etichettaSuoni(), () => {
+      audio.acceso = !audio.acceso;
+      suoni.testo = etichettaSuoni();
+    }, { altezza: 28, dimensioneTesto: 13 });
+    suoni.contenitore.setDepth(9);
   }
 
   private cambiaZoom(verso: number): void {
@@ -386,11 +372,19 @@ export class ScenaPartita extends Phaser.Scene {
   private aggiornaCaselle(): void {
     const stato = this.regia.stato;
     const ombra = reameAttivo(stato)?.tipo === 'ombra';
+    const accesi = new Set(draghiPresenti(stato).flatMap((d) => d.santuari));
     for (const [id, immagine] of this.immaginiCaselle) {
       const casella = stato.mappa.caselle[id]!;
       const coperta = ombra && !stato.reame!.scoperte.includes(id);
       const tipo = coperta ? 'normale' : casella.tipo;
-      immagine.setTexture(`casella-${(CASELLE_DISEGNATE as readonly string[]).includes(tipo) ? tipo : 'normale'}`);
+      const acceso = tipo === 'santuario' && accesi.has(id);
+      const animazione = tipo === 'portale' ? chiaveEffetto('portale') : acceso ? chiaveEffetto('santuario_acceso') : null;
+      if (animazione && this.anims.exists(animazione)) {
+        if (immagine.anims.currentAnim?.key !== animazione) immagine.play(animazione);
+      } else {
+        immagine.stop();
+        immagine.setTexture(`casella-${(CASELLE_DISEGNATE as readonly string[]).includes(tipo) ? tipo : 'normale'}`);
+      }
       immagine.setScale(tipo === 'via' ? SCALA_CASELLA + 1 : SCALA_CASELLA);
       if (coperta) immagine.setTint(numero(PALETTE.rovine));
       else immagine.clearTint();
@@ -406,7 +400,25 @@ export class ScenaPartita extends Phaser.Scene {
     this.segniDraghi = [];
     const stato = this.regia.stato;
     const comparsi = draghiPresenti(stato);
-    this.nido.setTexture(comparsi.length > 0 ? 'struttura-nido_acceso' : 'struttura-nido');
+    if (comparsi.length > 0 && this.anims.exists(chiaveEffetto('nido_acceso'))) {
+      if (!this.nido.anims.isPlaying) this.nido.play(chiaveEffetto('nido_acceso'));
+    } else {
+      this.nido.stop();
+      this.nido.setTexture(comparsi.length > 0 ? 'struttura-nido_acceso' : 'struttura-nido');
+    }
+    // I draghi presenti restano posati attorno al nido.
+    for (const [i, d] of comparsi.entries()) {
+      if (!this.textures.exists(chiaveDrago(d.id))) continue;
+      const lato = i % 2 === 0 ? 1 : -1;
+      const passo = Math.floor(i / 2);
+      const posato = this.add
+        .sprite(this.nido.x + lato * (20 + passo * 26), this.nido.y - 14 - passo * 6, chiaveDrago(d.id), 0)
+        .setFlipX(lato > 0)
+        .setDepth(4);
+      if (this.anims.exists(chiaveAnimDrago(d.id, 'posato'))) posato.play(chiaveAnimDrago(d.id, 'posato'));
+      this.segniDraghi.push(posato);
+    }
+    this.aggiornaCaselle();
     const anelliPerCasella = new Map<string, number>();
     for (const d of comparsi) {
       const colore = numero(coloreDrago(d.id));
@@ -419,9 +431,29 @@ export class ScenaPartita extends Phaser.Scene {
         this.segniDraghi.push(anello);
       }
     }
+    // Trasformazioni del Reame sopra le caselle: ghiaccio, brace sulle Sfortuna, vento sulla mappa.
+    const reame = reameAttivo(stato);
     for (const id of stato.reame?.ghiaccio ?? []) {
       const { x, y } = this.pos(id);
-      this.segniDraghi.push(this.add.circle(x, y, RAGGIO_CASELLA + 1, numero(PALETTE.crema), 0.55).setStrokeStyle(2, numero(PALETTE.cascate)).setDepth(2));
+      this.segniDraghi.push(this.add.image(x, y, chiaveEffetto('ghiaccio')).setDepth(2.5));
+    }
+    if (reame?.tipo === 'brace') {
+      for (const c of Object.values(stato.mappa.caselle)) {
+        if (c.tipo !== 'sfortuna') continue;
+        const { x, y } = this.pos(c.id);
+        const brace = this.add.image(x, y, chiaveEffetto('brace')).setDepth(2.5);
+        this.tweens.add({ targets: brace, alpha: 0.6, duration: 600, yoyo: true, repeat: -1 });
+        this.segniDraghi.push(brace);
+      }
+    }
+    if (reame?.tipo === 'vento' && this.anims.exists(chiaveEffetto('vento'))) {
+      const caselle = Object.values(stato.mappa.caselle);
+      for (let i = 3; i < caselle.length; i += 9) {
+        const { x, y } = this.pos(caselle[i]!.id);
+        const vento = this.add.sprite(x + 14, y - 16, chiaveEffetto('vento')).setDepth(4).setAlpha(0.8);
+        vento.play({ key: chiaveEffetto('vento'), startFrame: i % 4 });
+        this.segniDraghi.push(vento);
+      }
     }
     const breve = nomeDragoBreve;
     const nomi = comparsi.map((d) => {
@@ -504,11 +536,15 @@ export class ScenaPartita extends Phaser.Scene {
     const cy = ALTEZZA / 2;
     const oggetti: Phaser.GameObjects.GameObject[] = [];
     const velo = this.add.rectangle(0, 0, LARGHEZZA, ALTEZZA, COLORE_BORDO, 0.3).setOrigin(0, 0).setDepth(55).setInteractive();
-    const fondo = this.add.rectangle(cx, cy, 620, 440, COLORE_PANNELLO, 1).setStrokeStyle(3, COLORE_BORDO).setDepth(56);
+    const fondo = cornice(this, cx, cy, 620, 440).setDepth(56);
     oggetti.push(velo, fondo);
     const testo = (x: number, y: number, t: string, dimensione: number, colore = COLORE_TESTO) => {
       const o = this.add.text(x, y, t, { ...stile(dimensione, colore), align: 'center', wordWrap: { width: 560 } }).setOrigin(0.5, 0).setDepth(57);
       oggetti.push(o);
+      return o;
+    };
+    const aggiungi = (o: Phaser.GameObjects.Image) => {
+      oggetti.push(o.setDepth(57));
       return o;
     };
     let y = cy - 200;
@@ -516,14 +552,18 @@ export class ScenaPartita extends Phaser.Scene {
     y += 52;
     if (presagio) {
       testo(cx, y, testi.inizio.presagio, 13, COLORE_TESTO_SPENTO);
-      testo(cx, y + 20, nomePresagio(presagio.id), 22, PALETTE.rovine).setFontStyle('bold');
+      const nome = testo(cx, y + 20, nomePresagio(presagio.id), 22, PALETTE.rovine).setFontStyle('bold');
+      if (this.textures.exists(chiavePresagio(presagio.id))) {
+        aggiungi(this.add.image(cx - nome.width / 2 - 22, y + 20 + nome.height / 2, chiavePresagio(presagio.id)).setScale(2));
+      }
       y += 52 + testo(cx, y + 52, descriviPresagio(presagio.id), 15).height + 16;
     }
     if (stato.titoli.length > 0) {
       testo(cx, y, formatta(testi.inizio.titoli, { gloria: stato.contenuti.regole.titoli.gloria }), 13, COLORE_TESTO_SPENTO);
       y += 24;
       for (const id of stato.titoli) {
-        testo(cx, y, `${nomeTitolo(id)}: ${descriviTitolo(id)}`, 16);
+        const riga = testo(cx, y, `${nomeTitolo(id)}: ${descriviTitolo(id)}`, 16);
+        if (this.textures.exists(chiaveTitolo(id))) aggiungi(this.add.image(cx - riga.width / 2 - 14, y + riga.height / 2, chiaveTitolo(id)));
         y += 26;
       }
     }
@@ -598,7 +638,18 @@ export class ScenaPartita extends Phaser.Scene {
     this.regia.stato.giocatori.forEach((_g, i) => {
       const y = Y.giocatori + i * Y.altezzaGiocatore;
       this.add.image(PANNELLO_X + 32, y + 22, `avatar-${this.avatarGiocatori[i]}`, 0);
-      this.righeGiocatori.push(this.add.text(PANNELLO_X + 56, y, '', { ...stile(13), lineSpacing: 1 }));
+      this.righeGiocatori.push(this.add.text(PANNELLO_X + 56, y, '', stile(13)));
+      // Due righe di icone col numero accanto.
+      const valori: Phaser.GameObjects.Text[] = [];
+      for (const [r, icone] of ICONE_RIGA.entries()) {
+        icone.forEach((icona, k) => {
+          const x = PANNELLO_X + 64 + k * 62;
+          const yy = y + 25 + r * 18;
+          this.add.image(x, yy, icona);
+          valori.push(this.add.text(x + 11, yy, '', stile(13)).setOrigin(0, 0.5));
+        });
+      }
+      this.valoriGiocatori.push(valori);
       this.iconeGiocatori.push([]);
       // Clic sulla riga: scheda del giocatore (oggetti e reliquie spiegati).
       this.add
@@ -622,6 +673,7 @@ export class ScenaPartita extends Phaser.Scene {
       new Bottone(this, PANNELLO_X + 52, Y.dado - 17 + i * 34, 80, testo, () => this.apriFinestra(this.indicePerFinestra(), pagina), {
         altezza: 28,
         dimensioneTesto: 14,
+        icona: `icona-${pagina}`,
       });
     }
     this.bottoneTira = new Bottone(this, CENTRO_PANNELLO, Y.tira, 260, testi.partita.tira, () => this.tiraUmano(), {
@@ -669,18 +721,9 @@ export class ScenaPartita extends Phaser.Scene {
           totale: stato.contenuti.regole.draghi.turniPermanenza,
         })}${segno}`;
       }
-      const dati = [
-        formatta(testi.partita.gloria, { valore: g.gloria }),
-        formatta(testi.partita.monete, { valore: g.monete }),
-        formatta(testi.partita.aggiusti, { n: g.aggiusti }),
-      ].join('  ·  ');
-      const statistiche = formatta(testi.partita.statistiche, {
-        forza: g.forza,
-        fortuna: g.fortuna,
-        astuzia: g.astuzia,
-        reliquie: g.reliquie.length,
-      });
-      this.righeGiocatori[i]!.setText(`${nome}\n${dati}\n${statistiche}`);
+      this.righeGiocatori[i]!.setText(nome);
+      const numeri = [g.gloria, g.monete, g.aggiusti, g.forza, g.fortuna, g.astuzia, g.reliquie.length];
+      this.valoriGiocatori[i]!.forEach((t, k) => t.setText(String(numeri[k])));
 
       // Icone degli usabili (fino al massimo) a destra della riga; i posti vuoti restano vuoti.
       for (const icona of this.iconeGiocatori[i]!) icona.destroy();
@@ -887,7 +930,7 @@ export class ScenaPartita extends Phaser.Scene {
     const stato = this.regia.stato;
     const cx = LARGHEZZA_MAPPA / 2;
     const cy = ALTEZZA / 2;
-    const fondo = this.add.rectangle(cx, cy, 600, 380, COLORE_PANNELLO, 0.98).setStrokeStyle(3, COLORE_BORDO).setDepth(30);
+    const fondo = cornice(this, cx, cy, 600, 380).setDepth(30);
     const titolo = this.add.text(cx, cy - 172, testi.negozio.titolo, { ...stile(24), fontStyle: 'bold' }).setOrigin(0.5, 0).setDepth(31);
     const monete = this.add.image(cx - 60, cy - 124, 'icona-moneta').setScale(2).setDepth(31);
     const testoMonete = this.add
@@ -998,7 +1041,7 @@ export class ScenaPartita extends Phaser.Scene {
     const cy = ALTEZZA / 2;
     const larghezza = 560;
 
-    const fondo = this.add.rectangle(cx, cy, larghezza, 360, COLORE_PANNELLO, 0.98).setStrokeStyle(3, COLORE_BORDO).setDepth(30);
+    const fondo = cornice(this, cx, cy, larghezza, 360).setDepth(30);
     const titolo = this.add.text(cx, cy - 150, t.titolo, { ...stile(24), fontStyle: 'bold' }).setOrigin(0.5, 0).setDepth(31);
     const testo = this.add
       .text(cx, cy - 112, t.testo, { ...stile(16), align: 'center', wordWrap: { width: larghezza - 60 } })
@@ -1035,7 +1078,7 @@ export class ScenaPartita extends Phaser.Scene {
   private finestra(titolo: string, altezza: number, larghezza = 600): { cx: number; cy: number } {
     const cx = LARGHEZZA_MAPPA / 2;
     const cy = ALTEZZA / 2;
-    const fondo = this.add.rectangle(cx, cy, larghezza, altezza, COLORE_PANNELLO, 0.98).setStrokeStyle(3, COLORE_BORDO).setDepth(30);
+    const fondo = cornice(this, cx, cy, larghezza, altezza).setDepth(30);
     const testo = this.add
       .text(cx, cy - altezza / 2 + 16, titolo, { ...stile(24), fontStyle: 'bold' })
       .setOrigin(0.5, 0)
@@ -1133,13 +1176,14 @@ export class ScenaPartita extends Phaser.Scene {
         .setStrokeStyle(2, COLORE_BORDO)
         .setDepth(31);
       this.segniScelta.push(carta);
-      this.testoFinestra(x, cy - 92, nomeReliquia(id), 15, 160).setFontStyle('bold');
+      this.testoFinestra(x, cy - 96, nomeReliquia(id), 15, 160).setFontStyle('bold');
+      if (this.textures.exists(chiaveReliquia(id))) this.segniScelta.push(this.add.image(x, cy - 56, chiaveReliquia(id)).setScale(2).setDepth(32));
       if (def?.drago) {
-        this.testoFinestra(x, cy - 50, formatta(testi.reliquia.delDrago, { drago: nomeDrago(def.drago) }), 12, 160)
+        this.testoFinestra(x, cy - 36, formatta(testi.reliquia.delDrago, { drago: nomeDrago(def.drago) }), 12, 160)
           .setColor(coloreDrago(def.drago))
           .setFontStyle('bold');
-      } else if (def?.rara) this.testoFinestra(x, cy - 50, testi.reliquia.rara, 12, 160);
-      this.testoFinestra(x, cy - 28, def ? descriviReliquia(def.effetto) : '', 13, 160);
+      } else if (def?.rara) this.testoFinestra(x, cy - 36, testi.reliquia.rara, 12, 160);
+      this.testoFinestra(x, cy - 18, def ? descriviReliquia(def.effetto) : '', 13, 160);
       const b = new Bottone(this, x, cy + 92, 150, testi.reliquia.prendi, () => this.prendiReliquia(id, undefined), {
         altezza: 32,
         dimensioneTesto: 15,
@@ -1163,7 +1207,7 @@ export class ScenaPartita extends Phaser.Scene {
     (['forza', 'fortuna', 'astuzia'] as const).forEach((s, i) => {
       const b = new Bottone(this, cx + (i - 1) * 160, cy + 20, 140, `${testi.statistiche[s]} +1`, () => {
         if (!this.occupato) this.inviaSeValida(this.regia.azioneStatistica(s));
-      }, { altezza: 44, dimensioneTesto: 16 });
+      }, { altezza: 44, dimensioneTesto: 16, icona: `icona-${s}` });
       b.contenitore.setDepth(32);
       b.attivo = attivo;
       this.bottoniScelta.push(b);
@@ -1185,22 +1229,34 @@ export class ScenaPartita extends Phaser.Scene {
     const nido = { x: this.nido.x, y: this.nido.y - 30 };
     const fuori = { x: partenza ? vista.right + 80 : vista.x - 80, y: vista.y + 80 };
     const da = partenza ? nido : fuori;
-    const drago = this.add
-      .sprite(da.x, da.y, 'avatar-draghetto', 0)
-      .setScale(3)
-      .setTint(numero(coloreDrago(id)))
-      .setDepth(45)
-      .setFlipX(partenza);
+    // Il foglio del drago guarda a destra: arriva da sinistra e riparte verso destra.
+    const conFoglio = this.textures.exists(chiaveDrago(id));
+    const drago = conFoglio
+      ? this.add.sprite(da.x, da.y, chiaveDrago(id), 0).setScale(2).setDepth(45)
+      : this.add.sprite(da.x, da.y, 'avatar-draghetto', 0).setScale(3).setTint(numero(coloreDrago(id))).setDepth(45);
+    const anima = (a: 'vola' | 'posato' | 'ruggito') => {
+      if (conFoglio && this.anims.exists(chiaveAnimDrago(id, a))) drago.play(chiaveAnimDrago(id, a));
+      else drago.play(chiaveAnimazione('draghetto', a === 'vola' ? 'cammina' : 'felice'));
+    };
     if (partenza) {
-      drago.play(chiaveAnimazione('draghetto', 'felice'));
-      await this.attesa(400);
+      // Si alza dal nido: ora il drago posato è quello in volo.
+      for (const s of this.segniDraghi) if (s instanceof Phaser.GameObjects.Sprite && s.texture.key === chiaveDrago(id)) s.setVisible(false);
+      anima('ruggito');
+      await this.attesa(500);
     }
-    drago.play(chiaveAnimazione('draghetto', 'cammina'));
+    anima('vola');
+    if (this.anims.exists(chiaveEffetto('vento'))) {
+      const scia = this.add.sprite(drago.x - 40, drago.y, chiaveEffetto('vento')).setScale(2).setDepth(44).setAlpha(0.7);
+      scia.play(chiaveEffetto('vento'));
+      this.tweens.add({ targets: scia, ...(partenza ? { x: fuori.x - 40, y: fuori.y } : { x: nido.x - 40, y: nido.y }), duration: 1400 * this.ritmo, ease: 'Sine.easeInOut', onComplete: () => scia.destroy() });
+    }
     await this.tween({ targets: drago, ...(partenza ? fuori : nido), duration: 1400, ease: 'Sine.easeInOut' });
     if (!partenza) {
-      drago.play(chiaveAnimazione('draghetto', 'felice'));
-      await this.attesa(500);
-      await this.tween({ targets: drago, alpha: 0, scale: 2, duration: 400 });
+      anima('ruggito');
+      this.cameras.main.shake(200, 0.003);
+      await this.attesa(700);
+      anima('posato');
+      await this.attesa(300);
     }
     drago.destroy();
     this.segui();
@@ -1215,12 +1271,11 @@ export class ScenaPartita extends Phaser.Scene {
     const statistica = def.statistica ? testi.statistiche[def.statistica] : testi.drago.aScelta;
     const cx = LARGHEZZA_MAPPA / 2;
     const cy = ALTEZZA / 2;
-    const fondo = this.add
-      .rectangle(cx, cy, 560, 170, numero(PALETTE.pergamena))
-      .setStrokeStyle(4, numero(coloreDrago(id)))
-      .setDepth(46);
+    const fondo = cornice(this, cx, cy, 560, 190).setDepth(46);
+    const ritratto = this.add.sprite(cx - 215, cy, chiaveDrago(id), 0).setScale(2).setDepth(47);
+    if (this.anims.exists(chiaveAnimDrago(id, 'posato'))) ritratto.play(chiaveAnimDrago(id, 'posato'));
     const titolo = this.add
-      .text(cx, cy - 62, `${nomeDrago(id)} · ${testi.drago.sfidaPerTutti}`, {
+      .text(cx + 45, cy - 62, `${nomeDrago(id)} · ${testi.drago.sfidaPerTutti}`, {
         ...stile(18, coloreDrago(id)),
         fontStyle: 'bold',
         stroke: PALETTE.contorno,
@@ -1234,10 +1289,10 @@ export class ScenaPartita extends Phaser.Scene {
       formatta(testi.drago.premio, { gloria: stato.contenuti.regole.draghi.gloriaSfida, statistica }),
     ];
     const testo = this.add
-      .text(cx, cy + 14, righe.join('\n'), { ...stile(14), align: 'center', lineSpacing: 4, wordWrap: { width: 520 } })
+      .text(cx + 45, cy + 14, righe.join('\n'), { ...stile(14), align: 'center', lineSpacing: 4, wordWrap: { width: 420 } })
       .setOrigin(0.5)
       .setDepth(47);
-    const parti = [fondo, titolo, testo];
+    const parti = [fondo, ritratto, titolo, testo];
     for (const p of parti) p.setAlpha(0);
     await this.tween({ targets: parti, alpha: 1, duration: 250 });
     await this.attesa(3600);
@@ -1278,9 +1333,9 @@ export class ScenaPartita extends Phaser.Scene {
       for (const e of seguito) {
         if (e.tipo === 'turnoFinito' || e.tipo === 'tiroCreatura') break;
         if (!('giocatore' in e) || e.giocatore !== g.id) continue;
-        if (e.tipo === 'gloria' && e.variazione > 0) bottino.push({ icona: 'oggetto-gloria', testo: formatta(testi.battaglia.gloria, { n: e.variazione }) });
-        if (e.tipo === 'monete' && e.variazione > 0) bottino.push({ icona: 'icona-moneta', testo: formatta(testi.battaglia.monete, { n: e.variazione }) });
-        if (e.tipo === 'reliquiaOfferta') bottino.push({ icona: null, testo: testi.battaglia.reliquia, reliquia: true });
+        if (e.tipo === 'gloria' && e.variazione > 0) bottino.push({ icona: 'oggetto-gloria', testo: formatta(testi.battaglia.gloria, { n: e.variazione }), effetto: 'scintille_gloria' });
+        if (e.tipo === 'monete' && e.variazione > 0) bottino.push({ icona: 'icona-moneta', testo: formatta(testi.battaglia.monete, { n: e.variazione }), effetto: 'monete' });
+        if (e.tipo === 'reliquiaOfferta') bottino.push({ icona: 'icona-reliquia', testo: testi.battaglia.reliquia, reliquia: true, effetto: 'apertura_reliquia' });
       }
     } else {
       bottino.push({ icona: null, testo: formatta(testi.battaglia.penalita, { testo: descriviEffetti(c.sconfitta) }) });
@@ -1294,6 +1349,7 @@ export class ScenaPartita extends Phaser.Scene {
         nomeGiocatore: g.nome,
         creatura: c.id,
         nomeCreatura: nomeCreatura(c.id),
+        area: c.area,
         rara: c.rara,
         dado: evento.dado,
         bonus: evento.bonus,
@@ -1340,6 +1396,7 @@ export class ScenaPartita extends Phaser.Scene {
    */
   private async animaDado(texture: string, facce: number, valore: number, finale: number = valore): Promise<void> {
     this.iconaDado.setTexture(texture);
+    audio.suona('dado');
     const durata = DURATA_DADO * this.ritmo;
     const inizio = this.time.now;
     this.tweens.add({ targets: this.iconaDado, angle: { from: -25, to: 25 }, duration: 90, yoyo: true, repeat: Math.ceil(durata / 180) });
@@ -1478,6 +1535,7 @@ export class ScenaPartita extends Phaser.Scene {
       if (!tiro) {
         if (riga) this.scriviRegistro(riga);
         reagisci();
+        audio.suona(suonoPerEvento(evento));
       }
 
       switch (evento.tipo) {
@@ -1559,10 +1617,12 @@ export class ScenaPartita extends Phaser.Scene {
           const indice = this.indiceGiocatore(evento.giocatore);
           const pedina = this.pedine[indice];
           if (!pedina) break;
-          await this.tween({ targets: pedina, alpha: 0, scale: 0.3, duration: 200 });
+          void giocaEffetto(this, 'teletrasporto', pedina.x, pedina.y - 8, 1.5, 24);
+          await this.tween({ targets: pedina, alpha: 0, scale: 0.3, duration: 250 });
           const arrivo = this.posPedina(indice, evento.a);
           pedina.setPosition(arrivo.x, arrivo.y);
-          await this.tween({ targets: pedina, alpha: 1, scale: 1, duration: 200 });
+          void giocaEffetto(this, 'teletrasporto', arrivo.x, arrivo.y - 8, 1.5, 24);
+          await this.tween({ targets: pedina, alpha: 1, scale: 1, duration: 250 });
           break;
         }
         case 'monete':
@@ -1572,6 +1632,10 @@ export class ScenaPartita extends Phaser.Scene {
           const colore = evento.tipo === 'gloria' ? PALETTE.gloria : PALETTE.gloriaChiaro;
           const etichetta = evento.tipo === 'gloria' ? testi.partita.gloria : testi.partita.monete;
           this.numeroVolante(evento.giocatore, formatta(etichetta, { valore: `${segno}${evento.variazione}` }), colore);
+          const pedina = this.pedine[this.indiceGiocatore(evento.giocatore)];
+          if (pedina && evento.variazione > 0) {
+            void giocaEffetto(this, evento.tipo === 'gloria' ? 'scintille_gloria' : 'monete', pedina.x, pedina.y - 20, 1.5, 24);
+          }
           await this.attesa(250);
           break;
         }
