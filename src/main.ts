@@ -35,6 +35,8 @@ const modulo = creaModulo((impostazioni) => {
     height: ALTEZZA,
     backgroundColor: COLORE_SFONDO,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    // Pixel nitidi: le texture pixel usano il filtro NEAREST (vedi ScenaPartita), il testo resta liscio.
+    roundPixels: true,
     scene: [],
   });
   gioco.scene.add('Partita', ScenaPartita, true, dati);

@@ -64,8 +64,22 @@ describe('nuovaPartita', () => {
     ['turni non interi', () => nuovaPartita({ mappa, contenuti, giocatori: due, turniTotali: 2.5 }, 1)],
     ['seme non intero', () => nuovaPartita({ mappa, contenuti, giocatori: due }, 0.5)],
     ['seme NaN', () => nuovaPartita({ mappa, contenuti, giocatori: due }, Number.NaN)],
+    [
+      'due giocatori con lo stesso avatar',
+      () =>
+        nuovaPartita(
+          { mappa, contenuti, giocatori: [{ ...due[0]!, avatar: 'slime' }, { ...due[1]!, avatar: 'slime' }] },
+          1,
+        ),
+    ],
+    ['avatar con caratteri strani', () => nuovaPartita({ mappa, contenuti, giocatori: [{ ...due[0]!, avatar: '../x' }, due[1]!] }, 1)],
   ])('rifiuta la configurazione: %s', (_nome, crea) => {
     expect(crea).toThrow(ErroreConfig);
+  });
+
+  it('salva l\'avatar scelto (o null se non indicato)', () => {
+    const s = nuovaPartita({ mappa, contenuti, giocatori: [{ ...due[0]!, avatar: 'goccia' }, due[1]!] }, 1);
+    expect(s.giocatori.map((g) => g.avatar)).toEqual(['goccia', null]);
   });
 
   it('il nome viene ripulito dagli spazi', () => {

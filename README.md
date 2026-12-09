@@ -3,6 +3,8 @@
 Gioco da tavolo digitale in stile party game, costruito sul gioco dell'oca con dinamiche roguelike: percorso ad anello in 5 aree, d12, draghi, reliquie, eventi. Si gioca in 2-4 sullo stesso schermo; vince chi ha più Gloria dopo 30 turni.
 
 > Stato: **tappa 3 di 10**: partita giocabile nel browser, 1-4 giocatori umani a turno sullo stesso schermo e bot negli altri posti. Funzionano Via (Gloria e Monete), caselle Fortuna e Sfortuna, Eventi con due scelte, Leve con scorciatoie e Portali. Negozio, creature e draghi arrivano nelle prossime tappe.
+>
+> Grafica: pixel art con la palette **Pergamena calda**. Avatar animati (fermo, cammina, felice, triste) e caselle già disegnate; Via, Bivio, Leva e Portale per ora sono cerchi colorati in attesa del loro disegno.
 
 ## Requisiti
 
@@ -24,7 +26,7 @@ Per `prova:browser` serve una volta `npx playwright install chromium-headless-sh
 
 ## Come si gioca (per ora)
 
-1. Nel modulo scegli per ogni posto **Giocatore** o **Bot**, i nomi, i turni e, se vuoi, il seme.
+1. Nel modulo scegli per ogni posto **Giocatore** o **Bot**, il nome e l'**avatar** (sempre diversi tra i posti), poi i turni e, se vuoi, il seme.
 2. Al tuo turno premi **Tira il dado** (o Spazio/Invio).
 3. Ai bivi clicca sulla casella evidenziata o sul bottone **Strada A / B**.
 4. Sugli **Eventi** scegli tra la strada sicura e quella rischiosa (tiro di d12, a volte più una statistica).
@@ -47,11 +49,13 @@ src/
   engine/   regole pure, senza grafica: stato, azioni, dadi, generatore con seme
   data/     contenuti in JSON (mappa di prova, regole, tabelle, eventi, usabili) e schemi di controllo
   i18n/     testi per l'interfaccia (it.json)
+  assets/   immagini pixel: avatar (spritesheet + avatars.json), caselle, icone
   bots/     strategie dei bot
   game/     modulo iniziale, scene Phaser (partita, fine), layout e regia
 tests/      test del motore e dei dati
 tools/sim/  demo e, più avanti, simulatore per il bilanciamento
 tools/mappe/ generatore della mappa di prova
+tools/pixel/ script Python che generano gli asset pixel (vedi il README della cartella)
 ```
 
 ## Come funziona il motore

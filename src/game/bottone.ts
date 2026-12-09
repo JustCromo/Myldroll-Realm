@@ -1,8 +1,8 @@
 import * as Phaser from 'phaser';
-import { COLORE_TESTO } from './colori.ts';
+import { COLORE_BORDO, COLORE_TESTO, numero, PALETTE } from './colori.ts';
 
-const SFONDO = 0x3b5266;
-const SFONDO_SOPRA = 0x4f6c86;
+const SFONDO = numero(PALETTE.sentiero);
+const SFONDO_SOPRA = numero(PALETTE.gloriaChiaro);
 
 export interface OpzioniBottone {
   altezza?: number;
@@ -27,7 +27,7 @@ export class Bottone {
     opzioni: OpzioniBottone = {},
   ) {
     const altezza = opzioni.altezza ?? 44;
-    this.#sfondo = scena.add.rectangle(0, 0, larghezza, altezza, SFONDO).setStrokeStyle(2, 0x8fb3d1);
+    this.#sfondo = scena.add.rectangle(0, 0, larghezza, altezza, SFONDO).setStrokeStyle(2, COLORE_BORDO);
     const etichetta = scena.add.text(0, 0, testo, {
       fontFamily: 'sans-serif',
       fontSize: `${opzioni.dimensioneTesto ?? 18}px`,

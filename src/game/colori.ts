@@ -1,41 +1,63 @@
 import type { Area, TipoCasella } from '../engine/tipi.ts';
 
 /**
- * Colori PROVVISORI della grafica di prova. La palette definitiva si sceglie
- * con Ivan, con un'anteprima, nella tappa 9.
+ * Palette "Pergamena calda", scelta da Ivan (vedi documento di progettazione).
+ * Sono gli stessi colori di tools/pixel/sprites.py: qui non se ne inventano di nuovi.
  */
-export const COLORE_SFONDO = 0x1f2b33;
-export const COLORE_PANNELLO = 0x16202a;
-export const COLORE_STRADA = 0x5d7182;
-export const COLORE_TESTO = '#f2efe6';
-export const COLORE_TESTO_SPENTO = '#8c9aa5';
-export const COLORE_EVIDENZA = '#ffd75e';
-export const COLORE_EVIDENZA_NUM = 0xffd75e;
+export const PALETTE = {
+  contorno: '#4A3A2A', // K
+  contornoScuro: '#2E2419', // k
+  crema: '#FFF8E8', // W
+  pergamena: '#F3E6C8', // P
+  sentiero: '#D2B07A', // p
+  terra: '#8A6A42', // e
+  gloria: '#E2B33C', // Y
+  gloriaChiaro: '#F3D27A', // y
+  bosco: '#6E9B5A',
+  paludi: '#7C8F66',
+  gole: '#B9784A',
+  cascate: '#5FA3B8',
+  rovine: '#8E7DB0',
+  fortuna: '#7CB860',
+  sfortuna: '#C8553D',
+  evento: '#6C8FD4',
+  pietra: '#9A8F80', // S
+} as const;
 
+/** "#RRGGBB" → numero, come lo vuole Phaser per le forme. */
+export function numero(colore: string): number {
+  return Number.parseInt(colore.slice(1), 16);
+}
+
+export const COLORE_SFONDO: string = PALETTE.pergamena;
+export const COLORE_PANNELLO = numero(PALETTE.crema);
+export const COLORE_TESTO: string = PALETTE.contorno;
+export const COLORE_TESTO_SPENTO: string = PALETTE.terra;
+export const COLORE_EVIDENZA: string = PALETTE.gloria;
+export const COLORE_EVIDENZA_NUM = numero(PALETTE.evento);
+export const COLORE_RIGA_ATTIVA = numero(PALETTE.gloriaChiaro);
+export const COLORE_STRADA = numero(PALETTE.sentiero);
+export const COLORE_BORDO = numero(PALETTE.contorno);
+
+/** Colore di ogni tipo di casella: per la legenda e per le caselle ancora senza disegno. */
 export const COLORI_CASELLA: Record<TipoCasella, number> = {
-  normale: 0xd9d3c4,
-  fortuna: 0x7fc97f,
-  sfortuna: 0xd9534f,
-  evento: 0x9b7fd1,
-  creatura: 0xb5651d,
-  negozio: 0xf0c040,
-  bivio: 0xffffff,
-  leva: 0x7d8790,
-  portale: 0x3fb6d0,
-  santuario: 0xe377c2,
-  via: 0xffd700,
+  normale: numero(PALETTE.sentiero),
+  fortuna: numero(PALETTE.fortuna),
+  sfortuna: numero(PALETTE.sfortuna),
+  evento: numero(PALETTE.evento),
+  creatura: numero(PALETTE.rovine),
+  negozio: numero(PALETTE.gole),
+  bivio: numero(PALETTE.crema),
+  leva: numero(PALETTE.pietra),
+  portale: numero(PALETTE.cascate),
+  santuario: numero(PALETTE.cascate),
+  via: numero(PALETTE.gloria),
 };
 
 export const COLORI_AREA: Record<Area, number> = {
-  bosco: 0x4caf50,
-  paludi: 0x6b8e23,
-  gole: 0xa0522d,
-  cascate: 0x2196f3,
-  rovine: 0x9e9e9e,
+  bosco: numero(PALETTE.bosco),
+  paludi: numero(PALETTE.paludi),
+  gole: numero(PALETTE.gole),
+  cascate: numero(PALETTE.cascate),
+  rovine: numero(PALETTE.rovine),
 };
-
-export const COLORI_GIOCATORI = [0xe63946, 0x3a86ff, 0x2ec4b6, 0xff9f1c] as const;
-
-export function coloreGiocatore(indice: number): number {
-  return COLORI_GIOCATORI[indice % COLORI_GIOCATORI.length]!;
-}

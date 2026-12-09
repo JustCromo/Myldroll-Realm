@@ -118,6 +118,8 @@ export interface Giocatore {
   id: string;
   nome: string;
   tipo: TipoGiocatore;
+  /** Aspetto della pedina (solo grafica). Due giocatori non hanno mai lo stesso avatar. */
+  avatar: string | null;
   /** Id della casella su cui si trova. */
   posizione: string;
   /** Punti vittoria. */

@@ -1,18 +1,20 @@
-/* Stile provvisorio: la palette definitiva si sceglie nella tappa 9. */
+/* Palette "Pergamena calda": stessi colori di src/game/colori.ts. */
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: #1f2b33; color: #f2efe6; font-family: sans-serif; }
+html, body { margin: 0; height: 100%; background: #F3E6C8; color: #4A3A2A; font-family: sans-serif; }
 #gioco { width: 100vw; height: 100vh; }
 #gioco[hidden], #impostazioni[hidden] { display: none; }
-#impostazioni { display: flex; justify-content: center; padding: 20px 16px; }
-.modulo { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 8px; }
+#impostazioni { display: flex; justify-content: center; padding: 16px; }
+.modulo { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 6px; }
 .modulo h1 { margin: 0; font-size: 30px; text-align: center; }
-.modulo h2 { margin: 0 0 4px; font-size: 20px; font-weight: normal; text-align: center; color: #8c9aa5; }
-.posto { display: grid; grid-template-columns: 130px 1fr; gap: 8px; border: 1px solid #3b5266; border-radius: 8px; padding: 4px 12px 10px; margin: 0; }
-.posto legend { padding: 0 4px; color: #8c9aa5; font-size: 14px; }
+.modulo h2 { margin: 0 0 2px; font-size: 18px; font-weight: normal; text-align: center; color: #8A6A42; }
+.posto { display: flex; align-items: center; gap: 12px; border: 2px solid #D2B07A; border-radius: 8px; padding: 2px 10px 6px; margin: 0; background: #FFF8E8; }
+.posto legend { padding: 0 4px; color: #8A6A42; font-size: 13px; }
+.anteprima-avatar { width: 64px; height: 64px; flex: none; background-repeat: no-repeat; background-position: 0 0; image-rendering: pixelated; }
+.campi-posto { display: grid; grid-template-columns: 110px 1fr 150px; gap: 6px; flex: 1; }
 .modulo label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.modulo input, .modulo select { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid #3b5266; background: #16202a; color: inherit; }
+.modulo input, .modulo select { font: inherit; font-size: 15px; padding: 5px 7px; border-radius: 6px; border: 2px solid #8A6A42; background: #FFF8E8; color: inherit; min-width: 0; }
 .modulo label input { width: 160px; }
-.modulo small { color: #8c9aa5; }
-.modulo button { font: inherit; font-size: 20px; padding: 10px; border-radius: 8px; border: 2px solid #8fb3d1; background: #3b5266; color: inherit; cursor: pointer; }
-.modulo button:hover { background: #4f6c86; }
-.errore { color: #ff8a80; min-height: 1.2em; margin: 0; }
+.modulo small { color: #8A6A42; }
+.modulo button { font: inherit; font-size: 20px; padding: 8px; border-radius: 8px; border: 2px solid #4A3A2A; background: #D2B07A; color: inherit; cursor: pointer; }
+.modulo button:hover { background: #F3D27A; }
+.errore { color: #C8553D; min-height: 1.2em; margin: 0; }

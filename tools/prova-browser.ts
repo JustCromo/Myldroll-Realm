@@ -112,7 +112,7 @@ try {
   if (tiriUmano < 1 || tiriUmano > turni) throw new Error(`numero di tiri dell'umano strano: ${tiriUmano}`);
 
   // Nuova partita: torna al modulo.
-  await pagina.mouse.click(640, 580);
+  await pagina.mouse.click(640, 655);
   await pagina.waitForSelector('#impostazioni:not([hidden])');
 
   if (errori.length > 0) throw new Error(`errori nella pagina:\n${errori.join('\n')}`);

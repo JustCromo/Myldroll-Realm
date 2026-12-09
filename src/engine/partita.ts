@@ -24,7 +24,7 @@ export const MAX_GIOCATORI = 4;
 export const LUNGHEZZA_STORIA = 30;
 
 export interface ConfigPartita {
-  giocatori: { nome: string; tipo: TipoGiocatore }[];
+  giocatori: { nome: string; tipo: TipoGiocatore; avatar?: string }[];
   /** Turni a testa. Predefinito 30. */
   turniTotali?: number;
   /** Mappa già controllata da `caricaMappa`. */
@@ -44,11 +44,16 @@ const SchemaGiocatori = z
       .object({
         nome: z.string().trim().min(1).max(20),
         tipo: z.enum(['umano', 'bot']),
+        avatar: z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/).optional(),
       })
       .strict(),
   )
   .min(MIN_GIOCATORI)
-  .max(MAX_GIOCATORI);
+  .max(MAX_GIOCATORI)
+  .refine((lista) => {
+    const avatar = lista.flatMap((g) => (g.avatar === undefined ? [] : [g.avatar]));
+    return new Set(avatar).size === avatar.length;
+  });
 
 const SchemaTurni = z.number().int().min(1).max(200);
 
@@ -72,6 +77,7 @@ export function nuovaPartita(config: ConfigPartita, seme: number): StatoPartita 
       id: `g${i + 1}`,
       nome: g.nome,
       tipo: g.tipo,
+      avatar: g.avatar ?? null,
       posizione: config.mappa.partenza,
       gloria: 0,
       monete: 0,

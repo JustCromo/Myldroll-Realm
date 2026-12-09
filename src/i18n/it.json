@@ -23,8 +23,10 @@
     "errori": {
       "turniNonValidi": "I turni devono essere un numero intero da 1 a 200.",
       "semeNonValido": "Il seme deve essere un numero intero da 0 a 4294967295.",
-      "tipoNonValido": "Ogni posto deve essere Giocatore o Bot."
-    }
+      "tipoNonValido": "Ogni posto deve essere Giocatore o Bot.",
+      "avatarNonValido": "Scegli un avatar diverso per ogni posto."
+    },
+    "avatar": "Avatar"
   },
   "partita": {
     "turno": "Turno {turno} / {totale}",
@@ -205,5 +207,15 @@
       "sicura": "Prendi le monete sparse intorno.",
       "rischiosa": "Provi ad aprirlo."
     }
+  },
+  "avatar": {
+    "draghetto": "Draghetto",
+    "slime": "Slime di muschio",
+    "fungotto": "Fungotto",
+    "gufetto": "Gufetto runico",
+    "sassolino": "Sassolino",
+    "goccia": "Goccia",
+    "micio": "Micio mago",
+    "lucciolina": "Lucciolina"
   }
 }

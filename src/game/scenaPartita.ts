@@ -4,16 +4,19 @@ import type { Azione, EventoGioco, StatoPartita } from '../engine/tipi.ts';
 import { formatta, testi, testoErrore } from '../i18n/testi.ts';
 import { Bottone } from './bottone.ts';
 import {
-  COLORE_EVIDENZA,
+  COLORE_BORDO,
   COLORE_EVIDENZA_NUM,
   COLORE_PANNELLO,
+  COLORE_RIGA_ATTIVA,
   COLORE_STRADA,
   COLORE_TESTO,
   COLORE_TESTO_SPENTO,
   COLORI_AREA,
   COLORI_CASELLA,
-  coloreGiocatore,
+  PALETTE,
 } from './colori.ts';
+import { ANIMAZIONI, assegnaAvatar, chiaveAnimazione, fotogrammi, reazione } from './avatar.ts';
+import { AVATAR, CASELLE_DISEGNATE, urlAvatar, urlCasella, urlIcona } from './risorse.ts';
 import { testiEvento } from './descrizioni.ts';
 import { adattaMappa, scostamentoPedina, type Punto } from './layout.ts';
 import { Regia } from './regia.ts';
@@ -24,9 +27,11 @@ export const ALTEZZA = 720;
 const PANNELLO_X = 900;
 const LARGHEZZA_MAPPA = PANNELLO_X;
 const CENTRO_PANNELLO = PANNELLO_X + (LARGHEZZA - PANNELLO_X) / 2;
-const RAGGIO_CASELLA = 13;
-const RAGGIO_PEDINA = 7;
-const DISTANZA_PEDINA = 8;
+/** Ingrandimento intero delle caselle 16×16 (pixel nitidi). */
+const SCALA_CASELLA = 2;
+const RAGGIO_CASELLA = 16;
+/** Avatar 32×32 a grandezza naturale sulla mappa, ×2 nel pannello e ×3 nella classifica. */
+const DISTANZA_PEDINA = 13;
 const DURATA_PASSO = 140;
 const PAUSA_BOT = 550;
 const PAUSA_SCELTA_BOT = 1400;
@@ -66,13 +71,15 @@ export class ScenaPartita extends Phaser.Scene {
   private regia!: Regia;
   private nuovaPartita!: () => void;
   private posizioni = new Map<string, Punto>();
-  private pedine: Phaser.GameObjects.Arc[] = [];
+  private pedine: Phaser.GameObjects.Sprite[] = [];
+  private avatarGiocatori: string[] = [];
   private scorciatoie!: Phaser.GameObjects.Graphics;
   private testoTurno!: Phaser.GameObjects.Text;
   private testoMessaggio!: Phaser.GameObjects.Text;
   private testoDado!: Phaser.GameObjects.Text;
   private testoRegistro!: Phaser.GameObjects.Text;
   private righeGiocatori: Phaser.GameObjects.Text[] = [];
+  private rigaAttiva!: Phaser.GameObjects.Rectangle;
   private registro: string[] = [];
   private bottoneTira!: Bottone;
   /** Bottoni e segni della scelta in corso (bivio, portale, evento): si tolgono tutti insieme. */
@@ -105,7 +112,45 @@ export class ScenaPartita extends Phaser.Scene {
     this.occupato = false;
   }
 
+  preload(): void {
+    for (const a of AVATAR.avatars) {
+      if (!this.textures.exists(`avatar-${a}`)) {
+        this.load.spritesheet(`avatar-${a}`, urlAvatar(a), { frameWidth: AVATAR.frameWidth, frameHeight: AVATAR.frameHeight });
+      }
+    }
+    for (const tipo of CASELLE_DISEGNATE) {
+      if (!this.textures.exists(`casella-${tipo}`)) this.load.image(`casella-${tipo}`, urlCasella(tipo));
+    }
+    for (const icona of ['d12', 'moneta']) {
+      if (!this.textures.exists(`icona-${icona}`)) this.load.image(`icona-${icona}`, urlIcona(icona));
+    }
+  }
+
+  /** Pixel nitidi negli ingrandimenti e animazioni degli avatar lette da avatars.json. */
+  private preparaGrafica(): void {
+    for (const chiave of this.textures.getTextureKeys()) {
+      if (/^(avatar|casella|icona)-/.test(chiave)) this.textures.get(chiave).setFilter(Phaser.Textures.FilterMode.NEAREST);
+    }
+    for (const a of AVATAR.avatars) {
+      for (const anim of ANIMAZIONI) {
+        const chiave = chiaveAnimazione(a, anim);
+        if (this.anims.exists(chiave)) continue;
+        const dati = AVATAR.animations[anim];
+        this.anims.create({
+          key: chiave,
+          frames: this.anims.generateFrameNumbers(`avatar-${a}`, { frames: fotogrammi(AVATAR, anim) }),
+          frameRate: dati.fps,
+          repeat: dati.loop ? -1 : 0,
+        });
+      }
+    }
+    // Chi non ha un avatar valido (non succede dal modulo) prende il primo libero.
+    const scelti = this.regia.stato.giocatori.map((g) => (g.avatar && AVATAR.avatars.includes(g.avatar) ? g.avatar : null));
+    this.avatarGiocatori = assegnaAvatar(scelti, AVATAR.avatars) ?? scelti.map(() => AVATAR.avatars[0]!);
+  }
+
   create(): void {
+    this.preparaGrafica();
     this.posizioni = adattaMappa(
       this.regia.stato.mappa,
       { x: 0, y: 0, larghezza: LARGHEZZA_MAPPA, altezza: ALTEZZA },
@@ -126,13 +171,24 @@ export class ScenaPartita extends Phaser.Scene {
 
   private disegnaMappa(): void {
     const mappa = this.regia.stato.mappa;
-    const strade = this.add.graphics();
-    strade.lineStyle(4, COLORE_STRADA, 1);
+    // Macchie colorate delle aree sotto il sentiero.
     for (const casella of Object.values(mappa.caselle)) {
-      const da = this.pos(casella.id);
-      for (const id of casella.successivi) {
-        const a = this.pos(id);
-        strade.lineBetween(da.x, da.y, a.x, a.y);
+      const { x, y } = this.pos(casella.id);
+      this.add.circle(x, y, RAGGIO_CASELLA + 10, COLORI_AREA[casella.area], 0.35);
+    }
+    // Sentiero: bordo scuro e riempimento color sentiero.
+    const strade = this.add.graphics();
+    for (const [larghezza, colore] of [
+      [10, COLORE_BORDO],
+      [6, COLORE_STRADA],
+    ] as const) {
+      strade.lineStyle(larghezza, colore, 1);
+      for (const casella of Object.values(mappa.caselle)) {
+        const da = this.pos(casella.id);
+        for (const id of casella.successivi) {
+          const a = this.pos(id);
+          strade.lineBetween(da.x, da.y, a.x, a.y);
+        }
       }
     }
     this.scorciatoie = this.add.graphics();
@@ -140,8 +196,13 @@ export class ScenaPartita extends Phaser.Scene {
 
     for (const casella of Object.values(mappa.caselle)) {
       const { x, y } = this.pos(casella.id);
-      const raggio = casella.tipo === 'via' ? RAGGIO_CASELLA + 5 : RAGGIO_CASELLA;
-      this.add.circle(x, y, raggio, COLORI_CASELLA[casella.tipo]).setStrokeStyle(3, COLORI_AREA[casella.area]);
+      if ((CASELLE_DISEGNATE as readonly string[]).includes(casella.tipo)) {
+        this.add.image(x, y, `casella-${casella.tipo}`).setScale(SCALA_CASELLA);
+      } else {
+        // Via, Bivio, Leva e Portale non hanno ancora il loro disegno pixel.
+        const raggio = casella.tipo === 'via' ? RAGGIO_CASELLA + 3 : RAGGIO_CASELLA - 1;
+        this.add.circle(x, y, raggio, COLORI_CASELLA[casella.tipo]).setStrokeStyle(3, COLORE_BORDO);
+      }
     }
   }
 
@@ -153,11 +214,13 @@ export class ScenaPartita extends Phaser.Scene {
       const da = this.pos(s.da);
       const a = this.pos(s.verso);
       if (this.regia.stato.scorciatoieAperte.includes(s.id)) {
-        g.lineStyle(4, COLORE_STRADA, 1);
+        g.lineStyle(10, COLORE_BORDO, 1);
+        g.lineBetween(da.x, da.y, a.x, a.y);
+        g.lineStyle(6, COLORE_STRADA, 1);
         g.lineBetween(da.x, da.y, a.x, a.y);
         continue;
       }
-      g.lineStyle(3, COLORE_STRADA, 0.45);
+      g.lineStyle(4, COLORE_BORDO, 0.5);
       const lunghezza = Math.hypot(a.x - da.x, a.y - da.y);
       const pezzi = Math.max(1, Math.floor(lunghezza / 10));
       for (let i = 0; i < pezzi; i += 2) {
@@ -171,29 +234,49 @@ export class ScenaPartita extends Phaser.Scene {
   private creaPedine(): void {
     this.regia.stato.giocatori.forEach((g, i) => {
       const { x, y } = this.posPedina(i, g.posizione);
-      const pedina = this.add.circle(x, y, RAGGIO_PEDINA, coloreGiocatore(i)).setStrokeStyle(2, 0x000000);
-      pedina.setDepth(10);
+      const avatar = this.avatarGiocatori[i]!;
+      const pedina = this.add.sprite(x, y, `avatar-${avatar}`, 0).setOrigin(0.5, 0.8).setDepth(10);
+      pedina.play(chiaveAnimazione(avatar, 'fermo'));
       this.pedine.push(pedina);
     });
   }
 
+  private animaPedina(indice: number, animazione: 'fermo' | 'cammina' | 'felice' | 'triste'): void {
+    const pedina = this.pedine[indice];
+    const avatar = this.avatarGiocatori[indice];
+    if (!pedina || !avatar) return;
+    const chiave = chiaveAnimazione(avatar, animazione);
+    if (animazione === 'felice' || animazione === 'triste') {
+      // Reazione breve (ripetuta qualche volta), poi torna ferma.
+      pedina.play({ key: chiave, repeat: 2 });
+      pedina.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => pedina.play(chiaveAnimazione(avatar, 'fermo')));
+      return;
+    }
+    if (pedina.anims.currentAnim?.key !== chiave) pedina.play(chiave);
+  }
+
   private creaPannello(): void {
     this.add.rectangle(PANNELLO_X, 0, LARGHEZZA - PANNELLO_X, ALTEZZA, COLORE_PANNELLO).setOrigin(0, 0);
+    this.add.rectangle(PANNELLO_X, 0, 3, ALTEZZA, COLORE_BORDO).setOrigin(0, 0);
+    this.rigaAttiva = this.add
+      .rectangle(PANNELLO_X + 8, Y.giocatori - 4, LARGHEZZA - PANNELLO_X - 16, Y.altezzaGiocatore - 2, COLORE_RIGA_ATTIVA)
+      .setOrigin(0, 0);
 
     this.add.text(CENTRO_PANNELLO, Y.titolo, testi.titolo, stile(24)).setOrigin(0.5, 0);
     this.testoTurno = this.add.text(CENTRO_PANNELLO, Y.turno, '', stile(18)).setOrigin(0.5, 0);
 
     this.regia.stato.giocatori.forEach((_g, i) => {
       const y = Y.giocatori + i * Y.altezzaGiocatore;
-      this.add.circle(PANNELLO_X + 26, y + 10, 8, coloreGiocatore(i)).setStrokeStyle(2, 0x000000);
-      this.righeGiocatori.push(this.add.text(PANNELLO_X + 42, y, '', { ...stile(14), lineSpacing: 1 }));
+      this.add.image(PANNELLO_X + 32, y + 14, `avatar-${this.avatarGiocatori[i]}`, 0);
+      this.righeGiocatori.push(this.add.text(PANNELLO_X + 56, y, '', { ...stile(14), lineSpacing: 1 }));
     });
 
     this.testoMessaggio = this.add
       .text(CENTRO_PANNELLO, Y.messaggio, '', { ...stile(17), align: 'center', wordWrap: { width: 350 } })
       .setOrigin(0.5, 0);
+    this.add.image(CENTRO_PANNELLO - 48, Y.dado, 'icona-d12').setScale(3);
     this.testoDado = this.add
-      .text(CENTRO_PANNELLO, Y.dado, '', { ...stile(48), fontStyle: 'bold' })
+      .text(CENTRO_PANNELLO + 16, Y.dado, '', { ...stile(48), fontStyle: 'bold' })
       .setOrigin(0.5);
     this.bottoneTira = new Bottone(this, CENTRO_PANNELLO, Y.tira, 260, testi.partita.tira, () => this.tiraUmano(), {
       altezza: 40,
@@ -216,8 +299,9 @@ export class ScenaPartita extends Phaser.Scene {
     tipi.forEach((tipo, i) => {
       const x = PANNELLO_X + 26 + (i % 4) * 90;
       const y = Y.legenda + Math.floor(i / 4) * 22;
-      this.add.circle(x, y, 6, COLORI_CASELLA[tipo]);
-      this.add.text(x + 11, y, testi.caselle[tipo], stile(12)).setOrigin(0, 0.5);
+      if ((CASELLE_DISEGNATE as readonly string[]).includes(tipo)) this.add.image(x, y, `casella-${tipo}`);
+      else this.add.circle(x, y, 7, COLORI_CASELLA[tipo]).setStrokeStyle(2, COLORE_BORDO);
+      this.add.text(x + 12, y, testi.caselle[tipo], stile(12)).setOrigin(0, 0.5);
     });
   }
 
@@ -235,10 +319,10 @@ export class ScenaPartita extends Phaser.Scene {
         formatta(testi.partita.monete, { valore: g.monete }),
         formatta(testi.partita.usabiliConteggio, { n: g.usabili.length, max: maxUsabili }),
       ].join('  ·  ');
-      const riga = this.righeGiocatori[i]!;
-      riga.setText(`${nome}\n${dati}`);
-      riga.setColor(attivo?.id === g.id ? COLORE_EVIDENZA : COLORE_TESTO);
+      this.righeGiocatori[i]!.setText(`${nome}\n${dati}`);
     });
+    const indiceAttivo = attivo ? stato.giocatori.indexOf(attivo) : -1;
+    this.rigaAttiva.setVisible(indiceAttivo >= 0).setY(Y.giocatori - 4 + Math.max(0, indiceAttivo) * Y.altezzaGiocatore);
 
     const fase = stato.fase;
     if (!attivo) {
@@ -287,17 +371,17 @@ export class ScenaPartita extends Phaser.Scene {
 
   private evidenziaCasella(id: string, lettera: string | null, alClic: (() => void) | null): void {
     const { x, y } = this.pos(id);
-    const anello = this.add.circle(x, y, RAGGIO_CASELLA + 8).setStrokeStyle(4, COLORE_EVIDENZA_NUM).setDepth(20);
+    const anello = this.add.circle(x, y, RAGGIO_CASELLA + 7).setStrokeStyle(4, COLORE_EVIDENZA_NUM).setDepth(20);
     if (alClic) anello.setInteractive({ useHandCursor: true }).on('pointerup', alClic);
     this.tweens.add({ targets: anello, scale: 1.25, duration: 450, yoyo: true, repeat: -1 });
     this.segniScelta.push(anello);
     if (lettera) {
       const etichetta = this.add
         .text(x, y - RAGGIO_CASELLA - 22, lettera, {
-          ...stile(20, COLORE_EVIDENZA),
+          ...stile(22, PALETTE.crema),
           fontStyle: 'bold',
-          stroke: '#000000',
-          strokeThickness: 4,
+          stroke: PALETTE.contorno,
+          strokeThickness: 5,
         })
         .setOrigin(0.5)
         .setDepth(20);
@@ -347,7 +431,7 @@ export class ScenaPartita extends Phaser.Scene {
     const cy = ALTEZZA / 2;
     const larghezza = 560;
 
-    const fondo = this.add.rectangle(cx, cy, larghezza, 360, 0x16202a, 0.97).setStrokeStyle(3, 0x8fb3d1).setDepth(30);
+    const fondo = this.add.rectangle(cx, cy, larghezza, 360, COLORE_PANNELLO, 0.98).setStrokeStyle(3, COLORE_BORDO).setDepth(30);
     const titolo = this.add.text(cx, cy - 150, t.titolo, { ...stile(24), fontStyle: 'bold' }).setOrigin(0.5, 0).setDepth(31);
     const testo = this.add
       .text(cx, cy - 112, t.testo, { ...stile(16), align: 'center', wordWrap: { width: larghezza - 60 } })
@@ -462,6 +546,8 @@ export class ScenaPartita extends Phaser.Scene {
     for (const evento of eventi) {
       const riga = rigaRegistro(evento, this.regia.stato);
       if (riga) this.scriviRegistro(riga);
+      const umore = reazione(evento);
+      if (umore && 'giocatore' in evento) this.animaPedina(this.indiceGiocatore(evento.giocatore), umore);
 
       switch (evento.tipo) {
         case 'dadoTirato':
@@ -480,8 +566,15 @@ export class ScenaPartita extends Phaser.Scene {
           if (!pedina) break;
           pedina.setDepth(11);
           const arrivo = this.posPedina(indice, evento.a);
+          if (arrivo.x !== pedina.x) pedina.setFlipX(arrivo.x < pedina.x);
+          this.animaPedina(indice, 'cammina');
           await this.tween({ targets: pedina, x: arrivo.x, y: arrivo.y, duration: DURATA_PASSO, ease: 'Sine.easeInOut' });
           pedina.setDepth(10);
+          break;
+        }
+        case 'fermato': {
+          const indice = this.indiceGiocatore(evento.giocatore);
+          if (this.pedine[indice]?.anims.currentAnim?.key.endsWith('-cammina')) this.animaPedina(indice, 'fermo');
           break;
         }
         case 'teletrasporto': {
@@ -498,7 +591,7 @@ export class ScenaPartita extends Phaser.Scene {
         case 'gloria': {
           if (evento.variazione === 0) break;
           const segno = evento.variazione > 0 ? '+' : '';
-          const colore = evento.tipo === 'gloria' ? '#ffd75e' : '#f0c040';
+          const colore = evento.tipo === 'gloria' ? PALETTE.gloria : PALETTE.gloriaChiaro;
           const etichetta = evento.tipo === 'gloria' ? testi.partita.gloria : testi.partita.monete;
           this.numeroVolante(evento.giocatore, formatta(etichetta, { valore: `${segno}${evento.variazione}` }), colore);
           await this.attesa(250);
@@ -525,7 +618,7 @@ export class ScenaPartita extends Phaser.Scene {
     const pedina = this.pedine[this.indiceGiocatore(idGiocatore)];
     if (!pedina) return;
     const scritta = this.add
-      .text(pedina.x, pedina.y - 18, testo, { ...stile(16, colore), fontStyle: 'bold', stroke: '#000000', strokeThickness: 4 })
+      .text(pedina.x, pedina.y - 34, testo, { ...stile(16, colore), fontStyle: 'bold', stroke: PALETTE.contorno, strokeThickness: 4 })
       .setOrigin(0.5)
       .setDepth(25);
     this.tweens.add({ targets: scritta, y: scritta.y - 36, alpha: 0, duration: 1200, onComplete: () => scritta.destroy() });
