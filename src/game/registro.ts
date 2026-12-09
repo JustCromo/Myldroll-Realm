@@ -8,7 +8,36 @@ export function rigaRegistro(e: EventoGioco, stato: StatoPartita): string | null
   const nome = 'giocatore' in e ? (stato.giocatori.find((g) => g.id === e.giocatore)?.nome ?? '') : '';
   switch (e.tipo) {
     case 'dadoTirato':
-      return formatta(t.dado, { nome, valore: e.valore });
+      if (e.dado === `d${stato.contenuti.regole.dadoBase}`) return formatta(t.dado, { nome, valore: e.valore });
+      return formatta(t.dadoSpeciale, { nome, dado: nomeUsabile(e.dado), valore: e.valore });
+    case 'aggiustoUsato':
+      return formatta(t.aggiustoUsato, { nome, aggiusto: e.aggiusto > 0 ? `+${e.aggiusto}` : e.aggiusto, passi: e.passi });
+    case 'aggiustiRicaricati':
+      return formatta(t.aggiustiRicaricati, { nome, n: e.aggiusti });
+    case 'usabileUsato':
+      return formatta(t.usabileUsato, { nome, usabile: nomeUsabile(e.usabile) });
+    case 'negozioAperto':
+      return formatta(t.negozioAperto, { nome });
+    case 'acquisto':
+      return formatta(t.acquisto, { nome, usabile: nomeUsabile(e.usabile), prezzo: e.prezzo });
+    case 'scudoUsato':
+      return formatta(t.scudoUsato, { nome });
+    case 'trappolaPiazzata':
+      return formatta(t.trappolaPiazzata, { nome });
+    case 'trappolaScattata':
+      return formatta(t.trappolaScattata, { nome, proprietario: nomeDi(stato, e.proprietario), n: e.monete });
+    case 'scambio':
+      return formatta(t.scambio, { nome, altro: nomeDi(stato, e.con) });
+    case 'fulmine':
+      return formatta(t.fulmine, { nome, colpiti: e.colpiti.map((id) => nomeDi(stato, id)).join(', ') });
+    case 'statistica':
+      if (e.variazione === 0) return null;
+      return formatta(e.variazione > 0 ? t.statisticaPiu : t.statisticaMeno, {
+        nome,
+        statistica: testi.statistiche[e.statistica],
+        n: Math.abs(e.variazione),
+        totale: e.totale,
+      });
     case 'passaggioVia':
       return formatta(t.passaggioVia, { nome, gloria: e.gloria, monete: e.monete });
     case 'viaSenzaBonus':
@@ -61,4 +90,8 @@ export function rigaRegistro(e: EventoGioco, stato: StatoPartita): string | null
     default:
       return null;
   }
+}
+
+function nomeDi(stato: StatoPartita, id: string): string {
+  return stato.giocatori.find((g) => g.id === id)?.nome ?? '';
 }

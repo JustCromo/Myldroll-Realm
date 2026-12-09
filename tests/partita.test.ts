@@ -3,7 +3,7 @@ import { caricaMappa } from '../src/data/schemi.ts';
 import { applicaAzione, ErroreConfig, giocatoreAttivo, nuovaPartita } from '../src/engine/partita.ts';
 import type { EventoGioco, RisultatoAzione, StatoPartita } from '../src/engine/tipi.ts';
 import { azioneBotSemplice } from '../src/bots/semplice.ts';
-import { contenutiProva, fileMappaMini, mappaProva, partitaDiProva } from './aiuto.ts';
+import { contenutiProva, fileMappaMini, mappaProva, partitaDiProva, senzaAggiusti } from './aiuto.ts';
 
 function ok(r: RisultatoAzione): { stato: StatoPartita; eventi: EventoGioco[] } {
   if (!r.ok) throw new Error(`azione rifiutata: ${r.errore}`);
@@ -12,10 +12,10 @@ function ok(r: RisultatoAzione): { stato: StatoPartita; eventi: EventoGioco[] } 
 
 /** Partita sulla mappa mini con il primo giocatore già fermo sul bivio. */
 function suBivio(seme = 5): StatoPartita {
-  const stato = nuovaPartita(
+  const stato = senzaAggiusti(nuovaPartita(
     { mappa: caricaMappa(fileMappaMini()), contenuti: contenutiProva(), giocatori: [{ nome: 'A', tipo: 'umano' }, { nome: 'B', tipo: 'umano' }] },
     seme,
-  );
+  ));
   stato.giocatori[0]!.posizione = 'b';
   return stato;
 }

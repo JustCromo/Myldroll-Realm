@@ -48,9 +48,34 @@ export class Regia {
     return attivo && attivo.tipo === 'umano' && this.#stato.fase.tipo === fase ? attivo : null;
   }
 
-  azioneTira(): Azione | null {
+  /** Tiro col d12, o con un dado speciale posseduto (`dado`). */
+  azioneTira(dado?: string): Azione | null {
     const g = this.#umanoIn('attesaTiro');
-    return g ? { tipo: 'tira', giocatore: g.id } : null;
+    if (!g) return null;
+    return dado === undefined ? { tipo: 'tira', giocatore: g.id } : { tipo: 'tira', giocatore: g.id, dado };
+  }
+
+  azioneMuovi(aggiusto: number): Azione | null {
+    const g = this.#umanoIn('sceltaAggiusto');
+    return g ? { tipo: 'muovi', giocatore: g.id, aggiusto } : null;
+  }
+
+  azioneUsa(usabile: string, bersaglio?: string): Azione | null {
+    const g = this.#umanoIn('attesaTiro');
+    if (!g) return null;
+    return bersaglio === undefined
+      ? { tipo: 'usaUsabile', giocatore: g.id, usabile }
+      : { tipo: 'usaUsabile', giocatore: g.id, usabile, bersaglio };
+  }
+
+  azioneCompra(usabile: string): Azione | null {
+    const g = this.#umanoIn('negozio');
+    return g ? { tipo: 'compra', giocatore: g.id, usabile } : null;
+  }
+
+  azioneEsciNegozio(): Azione | null {
+    const g = this.#umanoIn('negozio');
+    return g ? { tipo: 'esciNegozio', giocatore: g.id } : null;
   }
 
   azioneBivio(verso: string): Azione | null {

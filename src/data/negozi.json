@@ -1,0 +1,7 @@
+{
+  "bosco": { "d4": 2, "d6": 2, "dadoDoppio": 2, "scudo": 2 },
+  "paludi": { "trappola": 3, "scudo": 2 },
+  "gole": { "d8": 2, "d20": 2, "dadoDoppio": 2 },
+  "cascate": { "portaleTascabile": 3, "scambio": 2 },
+  "rovine": { "fulmine": 2, "scambio": 2, "d20": 2 }
+}

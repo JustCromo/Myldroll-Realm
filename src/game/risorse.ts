@@ -19,5 +19,27 @@ export const urlAvatar = (nome: string) => indirizzo(`avatars/${nome}.png`);
 export const urlCasella = (tipo: string) => indirizzo(`tiles/${tipo}.png`);
 export const urlIcona = (nome: string) => indirizzo(`ui/${nome}.png`);
 
-/** Tipi di casella che hanno già il loro disegno pixel; gli altri si disegnano con forme semplici. */
-export const CASELLE_DISEGNATE = ['normale', 'fortuna', 'sfortuna', 'evento', 'negozio', 'creatura', 'santuario'] as const;
+/** Nome del file di un usabile: gli id sono camelCase, i file snake_case (dadoDoppio → dado_doppio). */
+export function fileOggetto(id: string): string {
+  return id.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
+}
+
+/** Icona di un usabile, o null se non è (ancora) disegnata. */
+export function urlOggetto(id: string): string | null {
+  return immagini[`../assets/items/${fileOggetto(id)}.png`] ?? null;
+}
+
+/** Tipi di casella che hanno il loro disegno pixel (ora tutti); gli altri si disegnano con forme semplici. */
+export const CASELLE_DISEGNATE = [
+  'normale',
+  'fortuna',
+  'sfortuna',
+  'evento',
+  'negozio',
+  'creatura',
+  'santuario',
+  'leva',
+  'portale',
+  'bivio',
+  'via',
+] as const;

@@ -1,7 +1,7 @@
 /**
  * Prova "da utente" nel browser: avvia il server di sviluppo, apre il gioco in Chromium
  * senza finestra, compila il modulo, gioca una partita breve (1 umano + 3 bot) con
- * tastiera e clic (tiro, bivi, eventi, portali), controlla la classifica e salva degli screenshot.
+ * tastiera e clic (tiro, aggiusti, oggetti, negozio, bivi, eventi, portali), controlla la classifica e salva degli screenshot.
  * Fallisce se la pagina dà errori JavaScript.
  *
  * Uso: npm run prova:browser [-- cartella-screenshot [seme]]
@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 
-const turni = 8;
+const turni = 12;
 const seme = process.argv[3] ?? '42';
 const cartella = process.argv[2] ?? mkdtempSync(join(tmpdir(), 'myldroll-prova-'));
 const server = await createServer({ server: { port: 0 }, logLevel: 'error' });
@@ -50,6 +50,11 @@ try {
   let biviUmano = 0;
   let eventiUmano = 0;
   let portaliUmano = 0;
+  let aggiustiUmano = 0;
+  let acquistiUmano = 0;
+  let oggettiUmano = 0;
+  /** Centro del bottone i-esimo di una fila di n nel pannello (come in scenaPartita). */
+  const xFila = (i: number, n: number, larghezza: number) => 1090 + (i - (n - 1) / 2) * (larghezza + 6);
   const foto = new Set<string>();
   const scatta = async (nome: string) => {
     foto.add(nome);
@@ -74,7 +79,39 @@ try {
     }
     const stato = await pagina.evaluate(() => (window as any).__myldroll.stato());
     const attivo = stato && stato.fase.tipo !== 'finita' ? stato.giocatori[stato.indiceGiocatore] : null;
-    if (attivo?.tipo === 'umano' && stato.fase.tipo === 'attesaTiro') {
+    // Prima del tiro: usa un oggetto (dado o trappola) se ne ha uno, cliccando il suo bottone.
+    const oggetto = attivo?.usabili?.findIndex((u: string) => /^d\d|dadoDoppio|trappola/.test(u)) ?? -1;
+    if (attivo?.tipo === 'umano' && stato.fase.tipo === 'attesaTiro' && oggetto >= 0 && !stato.usabileUsato) {
+      await pagina.waitForTimeout(300);
+      if (!foto.has('oggetti')) await scatta('oggetti');
+      await cliccaEControlla(xFila(oggetto, attivo.usabili.length, 116) + 10, 472, stato, `oggetto ${attivo.usabili[oggetto]}`);
+      oggettiUmano++;
+    } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'sceltaAggiusto') {
+      await pagina.waitForTimeout(250);
+      if (aggiustiUmano === 0) {
+        await scatta('aggiusto');
+        // Bottone "+1": l'ultimo della fila (-1, 0, +1 oppure 0, +1 se il tiro è 1).
+        const n = stato.fase.valore > 1 ? 3 : 2;
+        await cliccaEControlla(xFila(n - 1, n, Math.floor(370 / n) - 6), 472, stato, '+1');
+        aggiustiUmano++;
+      } else {
+        await pagina.keyboard.press('Enter');
+        await pagina.waitForTimeout(100);
+      }
+    } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'negozio') {
+      await pagina.waitForTimeout(300);
+      if (!foto.has('negozio')) await scatta('negozio');
+      const prezzi = Object.fromEntries(stato.contenuti.usabili.map((u: any) => [u.id, u.prezzo]));
+      const i = stato.fase.offerte.findIndex(
+        (id: string) => !stato.fase.comprati.includes(id) && prezzi[id] <= attivo.monete && id !== 'fulmine',
+      );
+      if (i >= 0 && stato.fase.comprati.length === 0 && attivo.usabili.length < 3) {
+        await cliccaEControlla(450 + (i - (stato.fase.offerte.length - 1) / 2) * 190, 452, stato, 'Compra');
+        acquistiUmano++;
+      } else {
+        await cliccaEControlla(450, 520, stato, 'Riparti');
+      }
+    } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'attesaTiro') {
       await pagina.keyboard.press('Space');
       await pagina.waitForTimeout(100);
       const dopo = await pagina.evaluate(() => (window as any).__myldroll.stato());
@@ -85,7 +122,7 @@ try {
       await pagina.waitForTimeout(300);
       if (!foto.has('bivio')) await scatta('bivio');
       // Bottone "Strada B" nel pannello (coordinate della scena 1280x720).
-      await cliccaEControlla(1150, 446, stato, 'Strada B');
+      await cliccaEControlla(1150, 472, stato, 'Strada B');
       biviUmano++;
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'sceltaEvento') {
       await pagina.waitForTimeout(300);
@@ -96,7 +133,7 @@ try {
     } else if (attivo?.tipo === 'umano' && stato.fase.tipo === 'sceltaPortale') {
       await pagina.waitForTimeout(300);
       if (!foto.has('portale')) await scatta('portale');
-      await cliccaEControlla(1005, 446, stato, 'usa il portale');
+      await cliccaEControlla(1005, 472, stato, 'usa il portale');
       portaliUmano++;
     } else {
       await pagina.waitForTimeout(150);
@@ -118,7 +155,7 @@ try {
   if (errori.length > 0) throw new Error(`errori nella pagina:\n${errori.join('\n')}`);
   console.log(
     `OK: partita giocata nel browser (${tiriUmano} tiri dell'umano, bivi ${biviUmano}, eventi ${eventiUmano}, ` +
-      `portali ${portaliUmano} scelti col clic). Gloria finale: ${finale.giocatori.map((g: any) => g.gloria).join(', ')}.`,
+      `portali ${portaliUmano}, aggiusti ${aggiustiUmano}, acquisti ${acquistiUmano}, oggetti usati ${oggettiUmano} col clic). Gloria finale: ${finale.giocatori.map((g: any) => g.gloria).join(', ')}.`,
   );
   console.log(`Screenshot in ${cartella}`);
 } finally {

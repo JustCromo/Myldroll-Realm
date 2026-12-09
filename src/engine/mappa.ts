@@ -39,3 +39,36 @@ export function primoPrecedente(stato: StatoPartita, id: string): string {
 export function eBivioAdesso(stato: StatoPartita, id: string): boolean {
   return successiviAttuali(stato, id).length > 1;
 }
+
+/**
+ * Dove si arriva avanzando di `passi` caselle senza scegliere: ci si ferma al primo bivio.
+ * Serve per l'anteprima degli aggiusti (grafica e bot).
+ */
+export function anteprimaArrivo(stato: StatoPartita, da: string, passi: number): { casella: string; bivio: boolean } {
+  let posizione = da;
+  for (let i = 0; i < passi; i++) {
+    const opzioni = successiviAttuali(stato, posizione);
+    if (opzioni.length > 1) return { casella: posizione, bivio: true };
+    posizione = opzioni[0]!;
+  }
+  return { casella: posizione, bivio: false };
+}
+
+/** Casella più vicina in avanti (meno passi) tra quelle che soddisfano la condizione, esclusa la partenza. */
+export function piuVicinaAvanti(stato: StatoPartita, da: string, condizione: (id: string) => boolean): string | null {
+  const visti = new Set([da]);
+  let livello = [da];
+  while (livello.length > 0) {
+    const prossimo: string[] = [];
+    for (const id of livello) {
+      for (const s of successiviAttuali(stato, id)) {
+        if (visti.has(s)) continue;
+        if (condizione(s)) return s;
+        visti.add(s);
+        prossimo.push(s);
+      }
+    }
+    livello = prossimo;
+  }
+  return null;
+}

@@ -1,72 +1,349 @@
 [
   {
-    "id": "radura", "area": "bosco",
-    "sicura": [{ "tipo": "monete", "valore": 1 }],
-    "rischiosa": { "soglia": 7, "statistica": "fortuna",
-      "successo": [{ "tipo": "monete", "valore": 4 }],
-      "fallimento": [{ "tipo": "monete", "valore": -2 }] }
+    "id": "radura",
+    "area": "bosco",
+    "sicura": [
+      {
+        "tipo": "monete",
+        "valore": 1
+      }
+    ],
+    "rischiosa": {
+      "soglia": 7,
+      "statistica": "fortuna",
+      "successo": [
+        {
+          "tipo": "monete",
+          "valore": 4
+        }
+      ],
+      "fallimento": [
+        {
+          "tipo": "monete",
+          "valore": -2
+        }
+      ]
+    }
   },
   {
-    "id": "viandante", "area": "bosco",
-    "sicura": [{ "tipo": "nulla" }],
-    "rischiosa": { "soglia": 6, "statistica": "forza",
-      "successo": [{ "tipo": "gloria", "valore": 2 }],
-      "fallimento": [{ "tipo": "indietreggia", "passi": 2 }] }
+    "id": "viandante",
+    "area": "bosco",
+    "sicura": [
+      {
+        "tipo": "nulla"
+      }
+    ],
+    "rischiosa": {
+      "soglia": 6,
+      "statistica": "forza",
+      "successo": [
+        {
+          "tipo": "gloria",
+          "valore": 2
+        }
+      ],
+      "fallimento": [
+        {
+          "tipo": "indietreggia",
+          "passi": 2
+        }
+      ]
+    }
   },
   {
-    "id": "ponte", "area": "paludi",
-    "sicura": [{ "tipo": "indietreggia", "passi": 2 }],
-    "rischiosa": { "soglia": 5, "statistica": null,
-      "successo": [{ "tipo": "monete", "valore": 2 }, { "tipo": "avanza", "passi": 3 }],
-      "fallimento": [{ "tipo": "saltaTurno" }] }
+    "id": "ponte",
+    "area": "paludi",
+    "sicura": [
+      {
+        "tipo": "indietreggia",
+        "passi": 2
+      }
+    ],
+    "rischiosa": {
+      "soglia": 5,
+      "statistica": null,
+      "successo": [
+        {
+          "tipo": "monete",
+          "valore": 2
+        },
+        {
+          "tipo": "avanza",
+          "passi": 3
+        }
+      ],
+      "fallimento": [
+        {
+          "tipo": "saltaTurno"
+        }
+      ]
+    }
   },
   {
-    "id": "nebbia", "area": "paludi",
-    "sicura": [{ "tipo": "indietreggia", "passi": 1 }],
-    "rischiosa": { "soglia": 7, "statistica": "astuzia",
-      "successo": [{ "tipo": "gloria", "valore": 1 }, { "tipo": "avanza", "passi": 2 }],
-      "fallimento": [{ "tipo": "indietreggia", "passi": 4 }] }
+    "id": "nebbia",
+    "area": "paludi",
+    "sicura": [
+      {
+        "tipo": "indietreggia",
+        "passi": 1
+      }
+    ],
+    "rischiosa": {
+      "soglia": 7,
+      "statistica": "astuzia",
+      "successo": [
+        {
+          "tipo": "gloria",
+          "valore": 1
+        },
+        {
+          "tipo": "avanza",
+          "passi": 2
+        }
+      ],
+      "fallimento": [
+        {
+          "tipo": "indietreggia",
+          "passi": 4
+        }
+      ]
+    }
   },
   {
-    "id": "frana", "area": "gole",
-    "sicura": [{ "tipo": "indietreggia", "passi": 2 }],
-    "rischiosa": { "soglia": 6, "statistica": "forza",
-      "successo": [{ "tipo": "avanza", "passi": 2 }],
-      "fallimento": [{ "tipo": "monete", "valore": -3 }] }
+    "id": "frana",
+    "area": "gole",
+    "sicura": [
+      {
+        "tipo": "indietreggia",
+        "passi": 2
+      }
+    ],
+    "rischiosa": {
+      "soglia": 6,
+      "statistica": "forza",
+      "successo": [
+        {
+          "tipo": "avanza",
+          "passi": 2
+        }
+      ],
+      "fallimento": [
+        {
+          "tipo": "monete",
+          "valore": -3
+        }
+      ]
+    }
   },
   {
-    "id": "cristalli", "area": "gole",
-    "sicura": [{ "tipo": "monete", "valore": 2 }],
-    "rischiosa": { "soglia": 8, "statistica": "forza",
-      "successo": [{ "tipo": "monete", "valore": 5 }, { "tipo": "gloria", "valore": 1 }],
-      "fallimento": [{ "tipo": "saltaTurno" }] }
+    "id": "cristalli",
+    "area": "gole",
+    "sicura": [
+      {
+        "tipo": "monete",
+        "valore": 2
+      }
+    ],
+    "rischiosa": {
+      "soglia": 8,
+      "statistica": "forza",
+      "successo": [
+        {
+          "tipo": "monete",
+          "valore": 5
+        },
+        {
+          "tipo": "gloria",
+          "valore": 1
+        }
+      ],
+      "fallimento": [
+        {
+          "tipo": "saltaTurno"
+        }
+      ]
+    }
   },
   {
-    "id": "corrente", "area": "cascate",
-    "sicura": [{ "tipo": "nulla" }],
-    "rischiosa": { "soglia": 6, "statistica": "astuzia",
-      "successo": [{ "tipo": "avanza", "passi": 4 }],
-      "fallimento": [{ "tipo": "indietreggia", "passi": 3 }] }
+    "id": "corrente",
+    "area": "cascate",
+    "sicura": [
+      {
+        "tipo": "nulla"
+      }
+    ],
+    "rischiosa": {
+      "soglia": 6,
+      "statistica": "astuzia",
+      "successo": [
+        {
+          "tipo": "avanza",
+          "passi": 4
+        }
+      ],
+      "fallimento": [
+        {
+          "tipo": "indietreggia",
+          "passi": 3
+        }
+      ]
+    }
   },
   {
-    "id": "fonte", "area": "cascate",
-    "sicura": [{ "tipo": "monete", "valore": 1 }],
-    "rischiosa": { "soglia": 7, "statistica": "fortuna",
-      "successo": [{ "tipo": "usabile", "rarita": "comune" }],
-      "fallimento": [{ "tipo": "monete", "valore": -2 }] }
+    "id": "fonte",
+    "area": "cascate",
+    "sicura": [
+      {
+        "tipo": "monete",
+        "valore": 1
+      }
+    ],
+    "rischiosa": {
+      "soglia": 7,
+      "statistica": "fortuna",
+      "successo": [
+        {
+          "tipo": "usabile",
+          "rarita": "comune"
+        }
+      ],
+      "fallimento": [
+        {
+          "tipo": "monete",
+          "valore": -2
+        }
+      ]
+    }
   },
   {
-    "id": "meccanismo", "area": "rovine",
-    "sicura": [{ "tipo": "nulla" }],
-    "rischiosa": { "soglia": 8, "statistica": "astuzia",
-      "successo": [{ "tipo": "gloria", "valore": 3 }],
-      "fallimento": [{ "tipo": "indietreggia", "passi": 3 }] }
+    "id": "meccanismo",
+    "area": "rovine",
+    "sicura": [
+      {
+        "tipo": "nulla"
+      }
+    ],
+    "rischiosa": {
+      "soglia": 8,
+      "statistica": "astuzia",
+      "successo": [
+        {
+          "tipo": "gloria",
+          "valore": 3
+        }
+      ],
+      "fallimento": [
+        {
+          "tipo": "indietreggia",
+          "passi": 3
+        }
+      ]
+    }
   },
   {
-    "id": "forziere", "area": "rovine",
-    "sicura": [{ "tipo": "monete", "valore": 2 }],
-    "rischiosa": { "soglia": 9, "statistica": "fortuna",
-      "successo": [{ "tipo": "usabile", "rarita": "raro" }],
-      "fallimento": [{ "tipo": "monete", "valore": -4 }] }
+    "id": "forziere",
+    "area": "rovine",
+    "sicura": [
+      {
+        "tipo": "monete",
+        "valore": 2
+      }
+    ],
+    "rischiosa": {
+      "soglia": 9,
+      "statistica": "fortuna",
+      "successo": [
+        {
+          "tipo": "usabile",
+          "rarita": "raro"
+        }
+      ],
+      "fallimento": [
+        {
+          "tipo": "monete",
+          "valore": -4
+        }
+      ]
+    }
+  },
+  {
+    "id": "alberoAntico",
+    "area": "bosco",
+    "sicura": [
+      {
+        "tipo": "monete",
+        "valore": 1
+      }
+    ],
+    "rischiosa": {
+      "soglia": 8,
+      "statistica": "astuzia",
+      "successo": [
+        {
+          "tipo": "statistica",
+          "statistica": "astuzia",
+          "valore": 1
+        }
+      ],
+      "fallimento": [
+        {
+          "tipo": "nulla"
+        }
+      ]
+    }
+  },
+  {
+    "id": "masso",
+    "area": "gole",
+    "sicura": [
+      {
+        "tipo": "indietreggia",
+        "passi": 1
+      }
+    ],
+    "rischiosa": {
+      "soglia": 7,
+      "statistica": "forza",
+      "successo": [
+        {
+          "tipo": "statistica",
+          "statistica": "forza",
+          "valore": 1
+        }
+      ],
+      "fallimento": [
+        {
+          "tipo": "monete",
+          "valore": -2
+        }
+      ]
+    }
+  },
+  {
+    "id": "arcobaleno",
+    "area": "cascate",
+    "sicura": [
+      {
+        "tipo": "monete",
+        "valore": 1
+      }
+    ],
+    "rischiosa": {
+      "soglia": 8,
+      "statistica": "fortuna",
+      "successo": [
+        {
+          "tipo": "statistica",
+          "statistica": "fortuna",
+          "valore": 1
+        }
+      ],
+      "fallimento": [
+        {
+          "tipo": "monete",
+          "valore": -2
+        }
+      ]
+    }
   }
 ]

@@ -9,6 +9,8 @@ export interface OpzioniBottone {
   dimensioneTesto?: number;
   /** Testo allineato a sinistra e a capo automatico (per bottoni con descrizioni lunghe). */
   aCapo?: boolean;
+  /** Texture di un'icona 16×16 da mettere a sinistra del testo. */
+  icona?: string;
 }
 
 /** Bottone semplice: rettangolo + testo, cliccabile solo quando è attivo. */
@@ -36,7 +38,13 @@ export class Bottone {
     });
     if (opzioni.aCapo) etichetta.setOrigin(0, 0.5).setX(-larghezza / 2 + 12);
     else etichetta.setOrigin(0.5);
-    this.contenitore = scena.add.container(x, y, [this.#sfondo, etichetta]);
+    const parti: Phaser.GameObjects.GameObject[] = [this.#sfondo, etichetta];
+    if (opzioni.icona) {
+      // Icona a sinistra, testo centrato nello spazio che resta.
+      parti.push(scena.add.image(-larghezza / 2 + 15, 0, opzioni.icona));
+      if (!opzioni.aCapo) etichetta.setX(12);
+    }
+    this.contenitore = scena.add.container(x, y, parti);
 
     this.#sfondo.setInteractive({ useHandCursor: true });
     this.#sfondo.on('pointerover', () => this.#attivo && this.#sfondo.setFillStyle(SFONDO_SOPRA));

@@ -65,6 +65,7 @@ export type Effetto =
   | { tipo: 'indietreggia'; passi: number }
   | { tipo: 'saltaTurno' }
   | { tipo: 'usabile'; rarita: Rarita }
+  | { tipo: 'statistica'; statistica: Statistica; valore: number }
   | { tipo: 'nulla' };
 
 export interface RigaTabella {
@@ -86,12 +87,28 @@ export interface DefinizioneEvento {
   };
 }
 
-export interface DefinizioneUsabile {
+export const EFFETTI_USABILE = ['scudo', 'trappola', 'scambio', 'portaleTascabile', 'fulmine'] as const;
+export type EffettoUsabile = (typeof EFFETTI_USABILE)[number];
+
+interface BaseUsabile {
   id: string;
   rarita: Rarita;
   /** Prezzo al negozio; null = non si compra. */
   prezzo: number | null;
 }
+
+/** Dado speciale: si tira al posto del d12 (`quanti` dadi da `facce` facce, sommati). */
+export interface UsabileDado extends BaseUsabile {
+  tipo: 'dado';
+  facce: number;
+  quanti: number;
+}
+
+export interface UsabileEffetto extends BaseUsabile {
+  tipo: EffettoUsabile;
+}
+
+export type DefinizioneUsabile = UsabileDado | UsabileEffetto;
 
 /** Numeri delle regole, tutti nel file dati per il bilanciamento. */
 export interface Regole {
@@ -101,13 +118,20 @@ export interface Regole {
   maxUsabili: number;
   via: { gloria: number; monete: number };
   leva: { monete: number };
+  negozio: { offerte: number };
+  trappola: { monete: number };
+  fulmine: { monete: number };
 }
+
+/** Peso di ogni usabile nei negozi di un'area (mancante = 1, 0 = mai). */
+export type Assortimento = Partial<Record<Area, Record<string, number>>>;
 
 export interface Contenuti {
   regole: Regole;
   tabelle: { fortuna: RigaTabella[]; sfortuna: RigaTabella[] };
   eventi: DefinizioneEvento[];
   usabili: DefinizioneUsabile[];
+  assortimento: Assortimento;
 }
 
 // ---------- stato ----------
@@ -130,6 +154,10 @@ export interface Giocatore {
   astuzia: number;
   /** Id degli usabili posseduti (massimo regole.maxUsabili). */
   usabili: string[];
+  /** Aggiusti di Astuzia rimasti: ±1 al movimento ciascuno, si ricaricano al Via. */
+  aggiusti: number;
+  /** Monete spese al negozio (titolo Mercante). */
+  moneteSpese: number;
   turniDaSaltare: number;
   /** Caselle percorse in avanti in tutta la partita (titolo Viaggiatore). */
   casellePercorse: number;
@@ -143,6 +171,10 @@ export type MotivoMovimento = 'tiro' | 'effetto';
 
 export type Fase =
   | { tipo: 'attesaTiro' }
+  /** Dopo il tiro: si può correggere il risultato con gli aggiusti di Astuzia. */
+  | { tipo: 'sceltaAggiusto'; valore: number }
+  /** Passando su un Negozio durante il movimento del tiro. */
+  | { tipo: 'negozio'; offerte: string[]; comprati: string[]; passiRimanenti: number }
   | { tipo: 'sceltaBivio'; passiRimanenti: number; opzioni: string[]; motivo: MotivoMovimento }
   | { tipo: 'sceltaEvento'; evento: string }
   | { tipo: 'sceltaPortale'; destinazione: string; prezzo: number }
@@ -164,6 +196,10 @@ export interface StatoPartita {
   indiceGiocatore: number;
   fase: Fase;
   scorciatoieAperte: string[];
+  /** Trappole piazzate: chi si ferma sulla casella paga il proprietario. */
+  trappole: { casella: string; proprietario: string }[];
+  /** True se il giocatore di turno ha già usato un usabile (uno per turno). */
+  usabileUsato: boolean;
   /** Eventi ancora da pescare per ogni area (si rimescolano quando finiscono). */
   mazziEventi: Partial<Record<Area, string[]>>;
 }
@@ -173,13 +209,29 @@ export interface StatoPartita {
 export type SceltaEvento = 'sicura' | 'rischiosa';
 
 export type Azione =
-  | { tipo: 'tira'; giocatore: string }
+  /** `dado`: id di un dado speciale posseduto da usare al posto del d12. */
+  | { tipo: 'tira'; giocatore: string; dado?: string | undefined }
+  | { tipo: 'muovi'; giocatore: string; aggiusto: number }
+  | { tipo: 'usaUsabile'; giocatore: string; usabile: string; bersaglio?: string | undefined }
+  | { tipo: 'compra'; giocatore: string; usabile: string }
+  | { tipo: 'esciNegozio'; giocatore: string }
   | { tipo: 'scegliBivio'; giocatore: string; verso: string }
   | { tipo: 'scegliEvento'; giocatore: string; scelta: SceltaEvento }
   | { tipo: 'scegliPortale'; giocatore: string; usa: boolean };
 
 export type EventoGioco =
-  | { tipo: 'dadoTirato'; giocatore: string; facce: number; valore: number }
+  | { tipo: 'dadoTirato'; giocatore: string; dado: string; facce: number; tiri: number[]; valore: number }
+  | { tipo: 'aggiustoUsato'; giocatore: string; aggiusto: number; passi: number }
+  | { tipo: 'aggiustiRicaricati'; giocatore: string; aggiusti: number }
+  | { tipo: 'usabileUsato'; giocatore: string; usabile: string }
+  | { tipo: 'negozioAperto'; giocatore: string; casella: string; offerte: string[] }
+  | { tipo: 'acquisto'; giocatore: string; usabile: string; prezzo: number }
+  | { tipo: 'scudoUsato'; giocatore: string }
+  | { tipo: 'trappolaPiazzata'; giocatore: string; casella: string }
+  | { tipo: 'trappolaScattata'; giocatore: string; proprietario: string; casella: string; monete: number }
+  | { tipo: 'scambio'; giocatore: string; con: string }
+  | { tipo: 'fulmine'; giocatore: string; colpiti: string[] }
+  | { tipo: 'statistica'; giocatore: string; statistica: Statistica; variazione: number; totale: number }
   | { tipo: 'passo'; giocatore: string; da: string; a: string }
   | { tipo: 'bivioRaggiunto'; giocatore: string; casella: string; opzioni: string[] }
   | { tipo: 'fermato'; giocatore: string; casella: string }
@@ -211,6 +263,12 @@ export const CODICI_ERRORE = [
   'faseSbagliata',
   'sceltaNonValida',
   'moneteInsufficienti',
+  'usabileNonPosseduto',
+  'usabileGiaUsato',
+  'usabileNonUsabile',
+  'inventarioPieno',
+  'nonInVendita',
+  'aggiustoNonValido',
 ] as const;
 export type CodiceErrore = (typeof CODICI_ERRORE)[number];
 

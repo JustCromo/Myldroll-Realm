@@ -17,6 +17,11 @@ export function descriviEffetto(e: Effetto): string {
       return t.saltaTurno;
     case 'usabile':
       return formatta(t.usabile, { rarita: testi.rarita[e.rarita] });
+    case 'statistica':
+      return formatta(e.valore >= 0 ? t.statisticaPiu : t.statisticaMeno, {
+        n: Math.abs(e.valore),
+        statistica: testi.statistiche[e.statistica],
+      });
     case 'nulla':
       return t.nulla;
   }
@@ -48,6 +53,10 @@ export function testiEvento(evento: DefinizioneEvento): {
       formatta(testi.evento.seFallisci, { effetti: descriviEffetti(r.fallimento) }),
     ].join('\n'),
   };
+}
+
+export function descrizioneUsabile(id: string): string {
+  return testi.descrizioniUsabili[id as keyof typeof testi.descrizioniUsabili] ?? '';
 }
 
 export function nomeUsabile(id: string): string {

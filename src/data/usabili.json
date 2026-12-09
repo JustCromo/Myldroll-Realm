@@ -1,13 +1,13 @@
 [
-  { "id": "d4", "rarita": "comune", "prezzo": 3 },
-  { "id": "d6", "rarita": "comune", "prezzo": 3 },
-  { "id": "dadoDoppio", "rarita": "comune", "prezzo": 5 },
-  { "id": "scudo", "rarita": "comune", "prezzo": 5 },
-  { "id": "d8", "rarita": "nonComune", "prezzo": 6 },
-  { "id": "trappola", "rarita": "nonComune", "prezzo": 6 },
-  { "id": "fulmine", "rarita": "nonComune", "prezzo": 8 },
-  { "id": "d20", "rarita": "raro", "prezzo": 12 },
-  { "id": "scambio", "rarita": "raro", "prezzo": 10 },
-  { "id": "portaleTascabile", "rarita": "raro", "prezzo": 10 },
-  { "id": "d100", "rarita": "leggendario", "prezzo": null }
+  { "id": "d4", "tipo": "dado", "facce": 4, "quanti": 1, "rarita": "comune", "prezzo": 3 },
+  { "id": "d6", "tipo": "dado", "facce": 6, "quanti": 1, "rarita": "comune", "prezzo": 3 },
+  { "id": "dadoDoppio", "tipo": "dado", "facce": 6, "quanti": 2, "rarita": "comune", "prezzo": 5 },
+  { "id": "scudo", "tipo": "scudo", "rarita": "comune", "prezzo": 5 },
+  { "id": "d8", "tipo": "dado", "facce": 8, "quanti": 1, "rarita": "nonComune", "prezzo": 6 },
+  { "id": "trappola", "tipo": "trappola", "rarita": "nonComune", "prezzo": 6 },
+  { "id": "fulmine", "tipo": "fulmine", "rarita": "nonComune", "prezzo": 8 },
+  { "id": "d20", "tipo": "dado", "facce": 20, "quanti": 1, "rarita": "raro", "prezzo": 12 },
+  { "id": "scambio", "tipo": "scambio", "rarita": "raro", "prezzo": 10 },
+  { "id": "portaleTascabile", "tipo": "portaleTascabile", "rarita": "raro", "prezzo": 10 },
+  { "id": "d100", "tipo": "dado", "facce": 100, "quanti": 1, "rarita": "leggendario", "prezzo": null }
 ]

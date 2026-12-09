@@ -40,7 +40,9 @@ describe('Regia', () => {
         : (r.azioneTira() ??
           (fase.tipo === 'sceltaBivio' ? r.azioneBivio(fase.opzioni[0]!) : null) ??
           r.azioneEvento('rischiosa') ??
-          r.azionePortale(false));
+          r.azionePortale(false) ??
+          r.azioneMuovi(0) ??
+          r.azioneEsciNegozio());
       expect(azione).not.toBeNull();
       expect(r.esegui(azione).ok).toBe(true);
       if (++passi > 1000) throw new Error('non finisce');
@@ -58,7 +60,9 @@ describe('Regia', () => {
       r.esegui(
         (fase.tipo === 'sceltaBivio' ? r.azioneBivio(fase.opzioni[0]!) : null) ??
           r.azioneEvento('sicura') ??
-          r.azionePortale(false),
+          r.azionePortale(false) ??
+          r.azioneMuovi(0) ??
+          r.azioneEsciNegozio(),
       );
     }
     expect(r.toccaAlBot).toBe(true);
@@ -81,6 +85,9 @@ describe('Regia', () => {
     stato.giocatori[0]!.posizione = 'b';
     const r = new Regia(stato);
     r.esegui(r.azioneTira());
+    expect(r.stato.fase.tipo).toBe('sceltaAggiusto');
+    expect(r.azioneMuovi(0)).toEqual({ tipo: 'muovi', giocatore: 'g1', aggiusto: 0 });
+    r.esegui(r.azioneMuovi(0));
     expect(r.stato.fase.tipo).toBe('sceltaBivio');
     expect(r.azioneTira()).toBeNull();
     expect(r.azioneBivio('c1')).toEqual({ tipo: 'scegliBivio', giocatore: 'g1', verso: 'c1' });

@@ -22,6 +22,7 @@ export function fileContenuti() {
     tabelle: leggiJson('tabelle.json') as Record<string, unknown>,
     eventi: leggiJson('eventi.json') as Record<string, unknown>[],
     usabili: leggiJson('usabili.json') as Record<string, unknown>[],
+    assortimento: leggiJson('negozi.json') as Record<string, unknown>,
   };
 }
 
@@ -58,9 +59,22 @@ export function fileMappaMini() {
   };
 }
 
+/**
+ * Toglie l'Astuzia (e quindi gli aggiusti) a tutti: i test sulle caselle e sul movimento
+ * restano semplici, senza la scelta dell'aggiusto dopo ogni tiro. I test sugli aggiusti
+ * la rimettono a mano.
+ */
+export function senzaAggiusti(stato: StatoPartita): StatoPartita {
+  for (const g of stato.giocatori) {
+    g.astuzia = 0;
+    g.aggiusti = 0;
+  }
+  return stato;
+}
+
 export function partitaDiProva(seme = 1, turniTotali = 30, giocatori = 2): StatoPartita {
   const nomi = ['Anna', 'Bruno', 'Carla', 'Dario'];
-  return nuovaPartita(
+  return senzaAggiusti(nuovaPartita(
     {
       mappa: mappaProva(),
       contenuti: contenutiProva(),
@@ -68,13 +82,13 @@ export function partitaDiProva(seme = 1, turniTotali = 30, giocatori = 2): Stato
       giocatori: nomi.slice(0, giocatori).map((nome) => ({ nome, tipo: 'umano' as const })),
     },
     seme,
-  );
+  ));
 }
 
 /** Partita su una mappa qualsiasi (file grezzo), tutti umani. */
 export function partitaSuMappa(fileMappa: unknown, giocatori = 2, seme = 1, turniTotali = 30): StatoPartita {
   const nomi = ['Anna', 'Bruno', 'Carla', 'Dario'];
-  return nuovaPartita(
+  return senzaAggiusti(nuovaPartita(
     {
       mappa: caricaMappa(fileMappa),
       contenuti: contenutiProva(),
@@ -82,7 +96,7 @@ export function partitaSuMappa(fileMappa: unknown, giocatori = 2, seme = 1, turn
       giocatori: nomi.slice(0, giocatori).map((nome) => ({ nome, tipo: 'umano' as const })),
     },
     seme,
-  );
+  ));
 }
 
 /** Primo seme per cui il generatore soddisfa la condizione (per forzare i tiri nei test). */

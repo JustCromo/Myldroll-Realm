@@ -4,5 +4,8 @@
   "statisticaMassima": 5,
   "maxUsabili": 3,
   "via": { "gloria": 3, "monete": 5 },
-  "leva": { "monete": 3 }
+  "leva": { "monete": 3 },
+  "negozio": { "offerte": 3 },
+  "trappola": { "monete": 5 },
+  "fulmine": { "monete": 6 }
 }

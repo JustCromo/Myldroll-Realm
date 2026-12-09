@@ -50,7 +50,7 @@ describe('registro', () => {
   const riga = (e: EventoGioco) => rigaRegistro(e, stato);
 
   it('scrive le righe con i nomi dei giocatori', () => {
-    expect(riga({ tipo: 'dadoTirato', giocatore: 'g1', facce: 12, valore: 7 })).toBe('Anna tira 7');
+    expect(riga({ tipo: 'dadoTirato', giocatore: 'g1', dado: 'd12', facce: 12, tiri: [5], valore: 7 })).toBe('Anna tira 7');
     expect(riga({ tipo: 'passaggioVia', giocatore: 'g2', gloria: 3, monete: 5 })).toBe(
       'Bruno passa dal Via: +3 Gloria, +5 Monete',
     );

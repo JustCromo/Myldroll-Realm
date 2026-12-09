@@ -173,36 +173,31 @@ TILE_COL = {'normale': ('p', 'e'), 'fortuna': ('F', 'g'), 'sfortuna': ('R', 'r')
 def tile(kind):
     c = canvas(16)
     fill, dark = TILE_COL[kind]
-    ellipse(c, 8, 8, 7.5, 7.5, fill)
+    ellipse(c, 7.5, 7.5, 6.6, 6.6, fill)
     shade(c, fill, dark)
     outline(c, 'e')
     ic = ICONS[kind]
     if ic:
         w, h = len(ic[0]), len(ic)
-        stamp(c, 8 - w // 2, 8 - h // 2, ic)
+        stamp(c, 7 - w // 2, 7 - h // 2, ic)
     return c
 
 def moneta():
     c = canvas(16)
-    ellipse(c, 8, 8, 6, 6, 'Y')
+    ellipse(c, 7.5, 7.5, 6, 6, 'Y')
     shade(c, 'Y', 'e', 'y')
-    rect(c, 7, 5, 8, 10, 'y')
+    rect(c, 7, 4, 7, 10, 'y')
     outline(c)
     return c
 
 def d12():
+    from items import poly, regular, number
+    import math
     c = canvas(16)
-    rows = ['.....yyyyyy.....', '...yyyyyyyyyy...', '..yyyyyyyyyyyy..', '.yyyyyyyyyyyyyy.',
-            '.yyyyyyyyyyyyyy.', 'yyyyyyyyyyyyyyyy', 'yyyyyyyyyyyyyyyy', 'yyyyyyyyyyyyyyyy',
-            'yyyyyyyyyyyyyyyy', 'yyyyyyyyyyyyyyyy', '.yyyyyyyyyyyyyy.', '.yyyyyyyyyyyyyy.',
-            '..yyyyyyyyyyyy..', '...yyyyyyyyyy...', '.....yyyyyy.....']
-    for y, row in enumerate(rows):
-        for x, ch in enumerate(row):
-            if ch != '.':
-                c[y][x] = 'Y'
-    shade(c, 'Y', 'e', 'y')
+    poly(c, regular(7.5, 8.1, 7.0, 5, -math.pi / 2), 'P')
+    shade(c, 'P', 'p', 'W')
     outline(c)
-    stamp(c, 4, 5, ['kk.kkk', '.k...k', '.k.kkk', '.k.k..', 'kkkkkk'])
+    number(c, '12', 7, 5)
     return c
 
 if __name__ == '__main__':

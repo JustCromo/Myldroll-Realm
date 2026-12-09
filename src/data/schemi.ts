@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   AREE,
+  EFFETTI_USABILE,
   RARITA,
   STATISTICHE,
   TIPI_CASELLA,
@@ -177,6 +178,7 @@ const SchemaEffetto = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('indietreggia'), passi: Intero(1, 12) }).strict(),
   z.object({ tipo: z.literal('saltaTurno') }).strict(),
   z.object({ tipo: z.literal('usabile'), rarita: z.enum(RARITA) }).strict(),
+  z.object({ tipo: z.literal('statistica'), statistica: z.enum(STATISTICHE), valore: Intero(-2, 2) }).strict(),
   z.object({ tipo: z.literal('nulla') }).strict(),
 ]);
 
@@ -197,6 +199,9 @@ const SchemaRegole = z
     maxUsabili: Intero(1, 10),
     via: z.object({ gloria: Intero(0, 20), monete: Intero(0, 50) }).strict(),
     leva: z.object({ monete: Intero(0, 50) }).strict(),
+    negozio: z.object({ offerte: Intero(1, 6) }).strict(),
+    trappola: z.object({ monete: Intero(0, 50) }).strict(),
+    fulmine: z.object({ monete: Intero(0, 50) }).strict(),
   })
   .strict()
   .refine((r) => r.statisticaIniziale <= r.statisticaMassima, { message: 'statistica iniziale oltre il massimo' });
@@ -229,16 +234,30 @@ const SchemaEventi = z
   .min(1)
   .max(500);
 
+const BaseUsabile = { id: SchemaId, rarita: z.enum(RARITA), prezzo: Intero(0, 999).nullable() };
 const SchemaUsabili = z
-  .array(z.object({ id: SchemaId, rarita: z.enum(RARITA), prezzo: Intero(0, 999).nullable() }).strict())
+  .array(
+    z.union([
+      z.object({ ...BaseUsabile, tipo: z.literal('dado'), facce: Intero(2, 100), quanti: Intero(1, 4) }).strict(),
+      z.object({ ...BaseUsabile, tipo: z.enum(EFFETTI_USABILE) }).strict(),
+    ]),
+  )
   .min(1)
   .max(100);
+
+const SchemaAssortimento = z
+  .object(Object.fromEntries(AREE.map((a) => [a, z.record(SchemaId, Intero(0, 100)).optional()])) as Record<
+    (typeof AREE)[number],
+    z.ZodOptional<z.ZodRecord<typeof SchemaId, z.ZodNumber>>
+  >)
+  .strict();
 
 export interface FileContenuti {
   regole: unknown;
   tabelle: unknown;
   eventi: unknown;
   usabili: unknown;
+  assortimento: unknown;
 }
 
 /** Controlla i file dei contenuti e li restituisce pronti per il motore. */
@@ -251,6 +270,8 @@ export function caricaContenuti(file: FileContenuti): Contenuti {
   if (!eventi.success) throw errore('File eventi', eventi);
   const usabili = SchemaUsabili.safeParse(file.usabili);
   if (!usabili.success) throw errore('File usabili', usabili);
+  const assortimento = SchemaAssortimento.safeParse(file.assortimento);
+  if (!assortimento.success) throw errore('File negozi', assortimento);
 
   controllaTabella('fortuna', tabelle.data.fortuna);
   controllaTabella('sfortuna', tabelle.data.sfortuna);
@@ -285,11 +306,19 @@ export function caricaContenuti(file: FileContenuti): Contenuti {
     }
   }
 
+  for (const [area, pesi] of Object.entries(assortimento.data)) {
+    for (const id of Object.keys(pesi ?? {})) {
+      if (!idUsabili.has(id)) throw new ErroreDati(`Negozi non validi: in "${area}" c'è "${id}", che non è un usabile`);
+    }
+  }
+
   return structuredClone({
     regole: regole.data,
     tabelle: tabelle.data,
     eventi: eventi.data as DefinizioneEvento[],
     usabili: usabili.data,
+    // Le aree senza assortimento non compaiono (nessun campo "undefined").
+    assortimento: Object.fromEntries(Object.entries(assortimento.data).filter(([, pesi]) => pesi !== undefined)),
   });
 }
 

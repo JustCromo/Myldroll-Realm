@@ -6,7 +6,13 @@
     "fuoriTurno": "Non è il tuo turno.",
     "faseSbagliata": "Ora non puoi farlo.",
     "sceltaNonValida": "Scegli una delle strade disponibili.",
-    "moneteInsufficienti": "Non hai abbastanza Monete."
+    "moneteInsufficienti": "Non hai abbastanza Monete.",
+    "usabileNonPosseduto": "Non hai questo oggetto.",
+    "usabileGiaUsato": "Hai già usato un oggetto in questo turno.",
+    "usabileNonUsabile": "Ora questo oggetto non ha effetto.",
+    "inventarioPieno": "Hai già il numero massimo di oggetti.",
+    "nonInVendita": "Questo oggetto non è in vendita qui.",
+    "aggiustoNonValido": "Aggiusto non valido."
   },
   "impostazioni": {
     "titolo": "Nuova partita",
@@ -42,12 +48,17 @@
     "segnaBot": "bot",
     "legenda": "Caselle",
     "monete": "Monete {valore}",
-    "usabiliConteggio": "Usabili {n}/{max}",
     "saltaTurnoSegno": "salta il prossimo turno",
     "registro": "Ultime azioni",
     "sceltaEvento": "{nome}, scegli cosa fare",
     "sceltaPortale": "{nome}, vuoi usare il portale?",
-    "botSceglie": "{nome} sta scegliendo…"
+    "botSceglie": "{nome} sta scegliendo…",
+    "aggiusti": "Aggiusti {n}",
+    "sceltaAggiusto": "{nome}, hai tirato {valore}: vuoi aggiustare?",
+    "aggiustoNessuno": "Vai di {passi}",
+    "statistiche": "Forza {forza}  ·  Fortuna {fortuna}  ·  Astuzia {astuzia}",
+    "sceltaBersaglio": "{nome}, con chi scambi posto?",
+    "annulla": "Annulla"
   },
   "caselle": {
     "normale": "Normale",
@@ -95,7 +106,20 @@
     "sceltaRischiosa": "{nome} rischia",
     "tiroEventoRiuscito": "Tiro: {dado} + {bonus} = {totale} su {soglia}: riuscito",
     "tiroEventoFallito": "Tiro: {dado} + {bonus} = {totale} su {soglia}: non riuscito",
-    "nuovoTurno": "Turno {turno}"
+    "nuovoTurno": "Turno {turno}",
+    "dadoSpeciale": "{nome} tira {dado}: {valore}",
+    "aggiustoUsato": "{nome} aggiusta il tiro di {aggiusto}: {passi} passi",
+    "aggiustiRicaricati": "{nome} ricarica gli aggiusti ({n})",
+    "usabileUsato": "{nome} usa: {usabile}",
+    "negozioAperto": "{nome} entra nel negozio",
+    "acquisto": "{nome} compra {usabile} per {prezzo} Monete",
+    "scudoUsato": "Lo Scudo di {nome} annulla la Sfortuna",
+    "trappolaPiazzata": "{nome} piazza una trappola",
+    "trappolaScattata": "{nome} cade nella trappola di {proprietario}: {n} Monete",
+    "scambio": "{nome} scambia posto con {altro}",
+    "fulmine": "Il fulmine di {nome} colpisce {colpiti}",
+    "statisticaPiu": "{nome}: {statistica} +{n} ({totale})",
+    "statisticaMeno": "{nome}: {statistica} -{n} ({totale})"
   },
   "evento": {
     "sicura": "Sicura",
@@ -120,7 +144,9 @@
     "saltaTurno": "salti un turno",
     "usabile": "un usabile {rarita}",
     "nulla": "nessun effetto",
-    "separatore": ", "
+    "separatore": ", ",
+    "statisticaPiu": "+{n} {statistica}",
+    "statisticaMeno": "-{n} {statistica}"
   },
   "rarita": {
     "comune": "comune",
@@ -206,6 +232,24 @@
       "testo": "Un forziere mezzo sepolto tra le macerie.",
       "sicura": "Prendi le monete sparse intorno.",
       "rischiosa": "Provi ad aprirlo."
+    },
+    "alberoAntico": {
+      "titolo": "Un albero antico",
+      "testo": "Sulla corteccia di un albero enorme è inciso un indovinello.",
+      "sicura": "Raccogli una moneta tra le radici e prosegui.",
+      "rischiosa": "Provi a risolvere l'indovinello."
+    },
+    "masso": {
+      "titolo": "Un masso sul sentiero",
+      "testo": "Un masso enorme blocca metà del sentiero.",
+      "sicura": "Fai il giro largo.",
+      "rischiosa": "Provi a spostarlo."
+    },
+    "arcobaleno": {
+      "titolo": "Un arcobaleno",
+      "testo": "Tra gli spruzzi della cascata nasce un arcobaleno.",
+      "sicura": "Ti fermi a guardarlo.",
+      "rischiosa": "Corri a cercarne la fine."
     }
   },
   "avatar": {
@@ -217,5 +261,28 @@
     "goccia": "Goccia",
     "micio": "Micio mago",
     "lucciolina": "Lucciolina"
+  },
+  "negozio": {
+    "titolo": "Negozio",
+    "monete": "Hai {monete} Monete",
+    "prezzo": "{prezzo} Monete",
+    "compra": "Compra",
+    "comprato": "Comprato",
+    "esci": "Riparti",
+    "pieno": "Hai già {max} oggetti",
+    "senzaMonete": "Monete insufficienti"
+  },
+  "descrizioniUsabili": {
+    "d4": "Tiri un d4 per muoverti.",
+    "d6": "Tiri un d6 per muoverti.",
+    "dadoDoppio": "Tiri 2d6 per muoverti.",
+    "d8": "Tiri un d8 per muoverti.",
+    "d20": "Tiri un d20 per muoverti.",
+    "d100": "Tiri un d100 per muoverti.",
+    "scudo": "Annulla da solo la prossima Sfortuna.",
+    "trappola": "La piazzi qui: chi ci si ferma ti dà 5 Monete.",
+    "scambio": "Scambi posizione con un giocatore.",
+    "portaleTascabile": "Ti porta alla Leva o al Santuario più vicino davanti a te.",
+    "fulmine": "Chi è primo in Gloria perde 6 Monete."
   }
 }
