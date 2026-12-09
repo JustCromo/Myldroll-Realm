@@ -1,0 +1,337 @@
+{
+  "versione": 1,
+  "partenza": "via",
+  "caselle": [
+    {
+      "id": "via",
+      "tipo": "via",
+      "area": "bosco",
+      "successivi": [
+        "c1"
+      ],
+      "x": 900,
+      "y": 450
+    },
+    {
+      "id": "c1",
+      "tipo": "fortuna",
+      "area": "bosco",
+      "successivi": [
+        "c2"
+      ],
+      "x": 891,
+      "y": 508
+    },
+    {
+      "id": "c2",
+      "tipo": "normale",
+      "area": "bosco",
+      "successivi": [
+        "c3"
+      ],
+      "x": 865,
+      "y": 564
+    },
+    {
+      "id": "c3",
+      "tipo": "evento",
+      "area": "bosco",
+      "successivi": [
+        "c4"
+      ],
+      "x": 824,
+      "y": 615
+    },
+    {
+      "id": "c4",
+      "tipo": "sfortuna",
+      "area": "bosco",
+      "successivi": [
+        "c5"
+      ],
+      "x": 768,
+      "y": 658
+    },
+    {
+      "id": "c5",
+      "tipo": "normale",
+      "area": "bosco",
+      "successivi": [
+        "c6"
+      ],
+      "x": 700,
+      "y": 692
+    },
+    {
+      "id": "c6",
+      "tipo": "creatura",
+      "area": "paludi",
+      "successivi": [
+        "c7"
+      ],
+      "x": 624,
+      "y": 716
+    },
+    {
+      "id": "c7",
+      "tipo": "negozio",
+      "area": "paludi",
+      "successivi": [
+        "c8"
+      ],
+      "x": 542,
+      "y": 728
+    },
+    {
+      "id": "c8",
+      "tipo": "bivio",
+      "area": "paludi",
+      "successivi": [
+        "c9",
+        "r1"
+      ],
+      "x": 458,
+      "y": 728
+    },
+    {
+      "id": "c9",
+      "tipo": "fortuna",
+      "area": "paludi",
+      "successivi": [
+        "c10"
+      ],
+      "x": 376,
+      "y": 716
+    },
+    {
+      "id": "c10",
+      "tipo": "normale",
+      "area": "paludi",
+      "successivi": [
+        "c11"
+      ],
+      "x": 300,
+      "y": 692
+    },
+    {
+      "id": "c11",
+      "tipo": "evento",
+      "area": "paludi",
+      "successivi": [
+        "c12"
+      ],
+      "x": 232,
+      "y": 658
+    },
+    {
+      "id": "c12",
+      "tipo": "sfortuna",
+      "area": "gole",
+      "successivi": [
+        "c13"
+      ],
+      "x": 176,
+      "y": 615
+    },
+    {
+      "id": "c13",
+      "tipo": "normale",
+      "area": "gole",
+      "successivi": [
+        "c14"
+      ],
+      "x": 135,
+      "y": 564
+    },
+    {
+      "id": "c14",
+      "tipo": "creatura",
+      "area": "gole",
+      "successivi": [
+        "c15"
+      ],
+      "x": 109,
+      "y": 508
+    },
+    {
+      "id": "c15",
+      "tipo": "negozio",
+      "area": "gole",
+      "successivi": [
+        "c16"
+      ],
+      "x": 100,
+      "y": 450
+    },
+    {
+      "id": "c16",
+      "tipo": "normale",
+      "area": "gole",
+      "successivi": [
+        "c17"
+      ],
+      "x": 109,
+      "y": 392
+    },
+    {
+      "id": "c17",
+      "tipo": "fortuna",
+      "area": "gole",
+      "successivi": [
+        "c18"
+      ],
+      "x": 135,
+      "y": 336
+    },
+    {
+      "id": "c18",
+      "tipo": "normale",
+      "area": "cascate",
+      "successivi": [
+        "c19"
+      ],
+      "x": 176,
+      "y": 285
+    },
+    {
+      "id": "c19",
+      "tipo": "evento",
+      "area": "cascate",
+      "successivi": [
+        "c20"
+      ],
+      "x": 232,
+      "y": 242
+    },
+    {
+      "id": "c20",
+      "tipo": "santuario",
+      "area": "cascate",
+      "successivi": [
+        "c21"
+      ],
+      "x": 300,
+      "y": 208
+    },
+    {
+      "id": "c21",
+      "tipo": "normale",
+      "area": "cascate",
+      "successivi": [
+        "c22"
+      ],
+      "x": 376,
+      "y": 184
+    },
+    {
+      "id": "c22",
+      "tipo": "creatura",
+      "area": "cascate",
+      "successivi": [
+        "c23"
+      ],
+      "x": 458,
+      "y": 172
+    },
+    {
+      "id": "c23",
+      "tipo": "negozio",
+      "area": "cascate",
+      "successivi": [
+        "c24"
+      ],
+      "x": 542,
+      "y": 172
+    },
+    {
+      "id": "c24",
+      "tipo": "normale",
+      "area": "rovine",
+      "successivi": [
+        "c25"
+      ],
+      "x": 624,
+      "y": 184
+    },
+    {
+      "id": "c25",
+      "tipo": "leva",
+      "area": "rovine",
+      "successivi": [
+        "c26"
+      ],
+      "x": 700,
+      "y": 208
+    },
+    {
+      "id": "c26",
+      "tipo": "normale",
+      "area": "rovine",
+      "successivi": [
+        "c27"
+      ],
+      "x": 768,
+      "y": 242
+    },
+    {
+      "id": "c27",
+      "tipo": "evento",
+      "area": "rovine",
+      "successivi": [
+        "c28"
+      ],
+      "x": 824,
+      "y": 285
+    },
+    {
+      "id": "c28",
+      "tipo": "sfortuna",
+      "area": "rovine",
+      "successivi": [
+        "c29"
+      ],
+      "x": 865,
+      "y": 336
+    },
+    {
+      "id": "c29",
+      "tipo": "normale",
+      "area": "rovine",
+      "successivi": [
+        "via"
+      ],
+      "x": 891,
+      "y": 392
+    },
+    {
+      "id": "r1",
+      "tipo": "normale",
+      "area": "paludi",
+      "successivi": [
+        "r2"
+      ],
+      "x": 335,
+      "y": 645
+    },
+    {
+      "id": "r2",
+      "tipo": "fortuna",
+      "area": "paludi",
+      "successivi": [
+        "r3"
+      ],
+      "x": 237,
+      "y": 586
+    },
+    {
+      "id": "r3",
+      "tipo": "normale",
+      "area": "paludi",
+      "successivi": [
+        "c13"
+      ],
+      "x": 173,
+      "y": 563
+    }
+  ]
+}

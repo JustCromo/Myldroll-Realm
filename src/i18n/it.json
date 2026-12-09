@@ -1,0 +1,11 @@
+{
+  "titolo": "Myldroll Realms",
+  "errori": {
+    "azioneNonValida": "Azione non valida.",
+    "partitaFinita": "La partita è finita.",
+    "fuoriTurno": "Non è il tuo turno.",
+    "faseSbagliata": "Ora non puoi farlo.",
+    "sceltaNonValida": "Scegli una delle strade disponibili."
+  },
+  "inCostruzione": "In costruzione: il motore di gioco è pronto, la grafica arriva nella prossima tappa."
+}
